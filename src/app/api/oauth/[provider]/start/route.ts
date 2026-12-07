@@ -14,7 +14,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ provide
   const p = getProvider(provider);
   if (!p) return NextResponse.json({ error: "unknown provider" }, { status: 404 });
   const clientId = p.clientId();
-  if (!clientId) return NextResponse.json({ error: `${p.id.toUpperCase()}_CLIENT_ID is not set` }, { status: 400 });
+  if (!clientId) return NextResponse.json({ error: `WRAPPED_${p.id.toUpperCase()}_CLIENT_ID is not set` }, { status: 400 });
 
   const state = randomBytes(16).toString("hex");
   const verifier = randomBytes(32).toString("base64url");

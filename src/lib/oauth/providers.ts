@@ -18,8 +18,8 @@ const github: OAuthProvider = {
   // read:user is enough for the contribution calendar. Add "repo" via GITHUB_OAUTH_SCOPE for private repo breakdowns.
   scope: process.env.GITHUB_OAUTH_SCOPE ?? "read:user",
   pkce: false,
-  clientId: () => process.env.GITHUB_CLIENT_ID,
-  clientSecret: () => process.env.GITHUB_CLIENT_SECRET,
+  clientId: () => process.env.WRAPPED_GITHUB_CLIENT_ID ?? process.env.GITHUB_CLIENT_ID,
+  clientSecret: () => process.env.WRAPPED_GITHUB_CLIENT_SECRET ?? process.env.GITHUB_CLIENT_SECRET,
   async account(token) {
     const res = await fetch("https://api.github.com/user", {
       headers: { Authorization: `Bearer ${token}`, "User-Agent": "wrapped", Accept: "application/vnd.github+json" },
@@ -37,7 +37,7 @@ const spotify: OAuthProvider = {
   tokenUrl: "https://accounts.spotify.com/api/token",
   scope: "user-read-recently-played user-top-read",
   pkce: true,
-  clientId: () => process.env.SPOTIFY_CLIENT_ID,
+  clientId: () => process.env.WRAPPED_SPOTIFY_CLIENT_ID ?? process.env.SPOTIFY_CLIENT_ID,
   clientSecret: () => undefined, // PKCE: no secret needed
   async account(token) {
     const res = await fetch("https://api.spotify.com/v1/me", { headers: { Authorization: `Bearer ${token}` } });
