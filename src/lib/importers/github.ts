@@ -1,0 +1,139 @@
+import { createHash } from "node:crypto";
+import type { Importer, NormalisedEvent, Section } from "@/lib/types";
+import { longestStreak, nf, top } from "@/lib/stats";
+
+const QUERY = `
+query($login:String!,$from:DateTime!,$to:DateTime!){
+  user(login:$login){
+    contributionsCollection(from:$from,to:$to){
+      totalCommitContributions
+      totalPullRequestContributions
+      totalIssueContributions
+      totalPullRequestReviewContributions
+      contributionCalendar{ weeks{ contributionDays{ date contributionCount } } }
+      commitContributionsByRepository(maxRepositories:100){
+        repository{ nameWithOwner isPrivate primaryLanguage{ name } }
+        contributions{ totalCount }
+      }
+    }
+  }
+}`;
+
+type Resp = {
+  data?: {
+    user: {
+      contributionsCollection: {
+        totalCommitContributions: number;
+        totalPullRequestContributions: number;
+        totalIssueContributions: number;
+        totalPullRequestReviewContributions: number;
+        contributionCalendar: { weeks: { contributionDays: { date: string; contributionCount: number }[] }[] };
+        commitContributionsByRepository: {
+          repository: { nameWithOwner: string; isPrivate: boolean; primaryLanguage: { name: string } | null };
+          contributions: { totalCount: number };
+        }[];
+      };
+    };
+  };
+  errors?: { message: string }[];
+};
+
+export const github: Importer = {
+  platform: "github",
+
+  async run({ year }) {
+    const login = process.env.GITHUB_USER;
+    const token = process.env.GITHUB_TOKEN;
+    if (!login || !token) throw new Error("GITHUB_USER / GITHUB_TOKEN not set");
+
+    const res = await fetch("https://api.github.com/graphql", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        query: QUERY,
+        variables: { login, from: `${year}-01-01T00:00:00Z`, to: `${year}-12-31T23:59:59Z` },
+      }),
+    });
+    if (!res.ok) throw new Error(`GitHub ${res.status}`);
+    const json = (await res.json()) as Resp;
+    if (json.errors?.length || !json.data) throw new Error(json.errors?.map((e) => e.message).join("; ") ?? "No data");
+
+    const c = json.data.user.contributionsCollection;
+    const events: NormalisedEvent[] = [];
+
+    for (const w of c.contributionCalendar.weeks)
+      for (const d of w.contributionDays)
+        if (d.contributionCount > 0)
+          events.push({ type: "day", key: d.date, ts: new Date(d.date + "T12:00:00Z"), payload: { count: d.contributionCount } });
+
+    for (const r of c.commitContributionsByRepository)
+      events.push({
+        type: "repo",
+        key: `${year}:${r.repository.isPrivate ? "private-" + createHash("sha1").update(r.repository.nameWithOwner).digest("hex").slice(0, 12) : r.repository.nameWithOwner}`,
+        ts: new Date(`${year}-12-31T12:00:00Z`),
+        payload: {
+          name: r.repository.isPrivate ? "Private repo" : r.repository.nameWithOwner,
+          private: r.repository.isPrivate,
+          language: r.repository.primaryLanguage?.name ?? null,
+          commits: r.contributions.totalCount,
+        },
+      });
+
+    events.push({
+      type: "totals",
+      key: String(year),
+      ts: new Date(`${year}-12-31T12:00:00Z`),
+      payload: {
+        commits: c.totalCommitContributions,
+        prs: c.totalPullRequestContributions,
+        issues: c.totalIssueContributions,
+        reviews: c.totalPullRequestReviewContributions,
+      },
+    });
+
+    return events;
+  },
+
+  aggregate(events): Section | null {
+    const days = events.filter((e) => e.type === "day");
+    const repos = events.filter((e) => e.type === "repo");
+    const totals = events.find((e) => e.type === "totals")?.payload as
+      | { commits: number; prs: number; issues: number; reviews: number }
+      | undefined;
+    if (!days.length) return null;
+
+    const total = days.reduce((s, d) => s + (d.payload.count as number), 0);
+    const busiest = days.reduce((a, b) => ((b.payload.count as number) > (a.payload.count as number) ? b : a));
+    const streak = longestStreak(days.map((d) => d.key));
+
+    const repoMap = new Map<string, number>();
+    const langMap = new Map<string, number>();
+    for (const r of repos) {
+      const p = r.payload as { name: string; language: string | null; commits: number };
+      repoMap.set(p.name, (repoMap.get(p.name) ?? 0) + p.commits);
+      if (p.language) langMap.set(p.language, (langMap.get(p.language) ?? 0) + p.commits);
+    }
+
+    const slides: Section["slides"] = [
+      { kind: "stat", label: "Contributions on GitHub", value: nf.format(total), sub: `across ${days.length} active days` },
+      {
+        kind: "stat",
+        label: "Busiest day",
+        value: new Date(busiest.key).toLocaleDateString("en-GB", { day: "numeric", month: "long" }),
+        sub: `${nf.format(busiest.payload.count as number)} contributions`,
+      },
+      { kind: "stat", label: "Longest streak", value: `${streak} days`, sub: "in a row" },
+      { kind: "list", label: "Top repos", items: top(repoMap, 5).map(([name, n]) => ({ name, value: `${nf.format(n)} commits` })) },
+      { kind: "bars", label: "Top languages", items: top(langMap, 5).map(([name, value]) => ({ name, value })) },
+    ];
+    if (totals && (totals.prs || totals.reviews))
+      slides.push({
+        kind: "stat",
+        label: "Pull requests opened",
+        value: nf.format(totals.prs),
+        sub: `${nf.format(totals.reviews)} reviews · ${nf.format(totals.issues)} issues`,
+      });
+
+    return { platform: "github", title: "GitHub", accent: "from-emerald-500 to-teal-700", slides };
+  },
+};
