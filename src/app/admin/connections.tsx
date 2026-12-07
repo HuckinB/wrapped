@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-type P = { id: string; label: string; configured: boolean; connected: { account: string; scope: string | null; updatedAt: string } | null };
+type P = { id: string; label: string; configured: boolean; clientHint: string | null; connected: { account: string; scope: string | null; updatedAt: string } | null };
 
 export function Connections({ secret }: { secret: string }) {
   const [list, setList] = useState<P[] | null>(null);
@@ -58,7 +58,7 @@ export function Connections({ secret }: { secret: string }) {
             <div className="min-w-0 flex-1">
               <p className="font-bold">{p.label}</p>
               <p className="truncate text-xs text-zinc-400">
-                {p.connected ? `Connected as ${p.connected.account}` : p.configured ? "Not connected" : `Set ${p.id.toUpperCase()}_CLIENT_ID in .env`}
+                {p.connected ? `Connected as ${p.connected.account}` : p.configured ? `Not connected · app ${p.clientHint}` : `Set ${p.id.toUpperCase()}_CLIENT_ID in .env`}
               </p>
             </div>
             {p.connected ? (

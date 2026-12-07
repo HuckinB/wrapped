@@ -15,6 +15,7 @@ export async function GET(req: Request) {
         id: p.id,
         label: p.label,
         configured: Boolean(p.clientId()),
+        clientHint: p.clientId() ? `…${p.clientId()!.slice(-4)}` : null,
         connected: c ? { account: c.account_label, scope: c.scope, updatedAt: c.updated_at } : null,
       };
     }),
