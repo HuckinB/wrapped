@@ -5,7 +5,7 @@ import { makeGuess, makeQuiz, makeReveal } from "@/lib/quiz";
 
 const API = "https://api.steampowered.com";
 
-type Owned = { appid: number; name?: string; playtime_forever: number; playtime_2weeks?: number; rtime_last_played?: number };
+type Owned = { appid: number; name?: string; playtime_forever: number; playtime_2weeks?: number; rtime_last_played?: number; has_community_visible_stats?: boolean };
 type Ach = { apiname: string; achieved: number; unlocktime: number };
 
 async function api<T>(path: string, params: Record<string, string>, tries = 3): Promise<T | null> {
@@ -77,11 +77,11 @@ export const steam: Importer = {
 
     // Achievements for games touched this year
     const since = Date.UTC(year, 0, 1) / 1000;
-    // If Steam gives no last-played times, fall back to the 40 most-played games.
+    // Steam may omit last-played times; then check achievements on every game that has stats.
     const hasLast = games.some((g) => (g.rtime_last_played ?? 0) > 0);
     const active = hasLast
       ? games.filter((g) => g.playtime_forever > 0 && (g.rtime_last_played ?? 0) >= since)
-      : games.filter((g) => g.playtime_forever > 0).sort((a, b) => b.playtime_forever - a.playtime_forever).slice(0, 40);
+      : games.filter((g) => g.playtime_forever > 0 && g.has_community_visible_stats !== false);
     await pool(active, 6, async (g) => {
       const r = await api<{ playerstats?: { achievements?: Ach[] } }>("ISteamUserStats/GetPlayerAchievements/v1/", {
         key,
@@ -149,12 +149,14 @@ export const steam: Importer = {
     // Games touched this year, from the newest snapshot
     const latest = new Map<number, NormalisedEvent>();
     for (const r of inYear) latest.set(r.payload.app as number, r);
+    const ach = events.filter((e) => e.type === "achievement" && e.ts.getTime() >= yStart);
+    const achGames = new Set(ach.map((e) => e.payload.game as string));
     const everPlayed = [...latest.values()];
     const hasLast = everPlayed.some((r) => (r.payload.last as number) > 0);
     // Without last-played times, "this year" = games with tracked playtime diffs or recent (2-week) play.
     const active = hasLast
       ? everPlayed.filter((r) => (r.payload.last as number) * 1000 >= yStart)
-      : everPlayed.filter((r) => yearMin.has(r.payload.name as string) || (r.payload.rec as number) > 0);
+      : everPlayed.filter((r) => yearMin.has(r.payload.name as string) || (r.payload.rec as number) > 0 || achGames.has(r.payload.name as string));
     const knownYear = hasLast || active.length > 0;
     const lib = events.filter((e) => e.type === "library").sort((a, b) => b.ts.getTime() - a.ts.getTime())[0];
 
@@ -162,15 +164,18 @@ export const steam: Importer = {
     const useDiff = spanDays >= 30 && trackedMin >= 60;
     const ranked: [string, number][] = useDiff
       ? top(yearMin, 12)
-      : (active.length ? active : everPlayed).map((r) => [r.payload.name as string, r.payload.min as number] as [string, number]).sort((a, b) => b[1] - a[1]).slice(0, 12);
+      : (hasLast ? active : everPlayed).map((r) => [r.payload.name as string, r.payload.min as number] as [string, number]).sort((a, b) => b[1] - a[1]).slice(0, 12);
     const suffix = useDiff ? "" : " all time";
+    const allTime = !useDiff && !hasLast;
 
     const slides: Slide[] = [
       {
         kind: "stat",
         label: knownYear ? `Games you played in ${year}` : "Games you've played",
         value: nf.format(knownYear ? active.length : everPlayed.length),
-        sub: lib ? `out of ${nf.format(lib.payload.owned as number)} in your library` : undefined,
+        sub: lib
+          ? `out of ${nf.format(lib.payload.owned as number)} in your library${knownYear && !hasLast ? " (from achievements and recent play)" : ""}`
+          : undefined,
       },
     ];
 
@@ -187,7 +192,7 @@ export const steam: Importer = {
     if (ranked.length) {
       const opt = ([name, min]: [string, number]) => ({ label: name, sub: `${hrs(min)} hours${suffix}` });
       const q = makeQuiz({
-        question: `What was your most played game of ${year}?`,
+        question: allTime ? "What is your most played Steam game of all time?" : `What was your most played game of ${year}?`,
         correct: opt(ranked[0]),
         others: ranked.slice(1).map(opt),
         reveal: `${ranked[0][0]}, with ${hrs(ranked[0][1])} hours${suffix}.`,
@@ -196,7 +201,7 @@ export const steam: Importer = {
       if (q) slides.push(q);
       slides.push({
         kind: "list",
-        label: useDiff ? "Your top games" : "Your top games (all-time hours)",
+        label: useDiff ? "Your top games" : allTime ? "Your most played games (all time)" : "Your top games (all-time hours)",
         items: ranked.slice(0, 5).map(([name, min]) => ({ name, value: `${hrs(min)} hours${suffix}` })),
       });
     }
@@ -215,7 +220,6 @@ export const steam: Importer = {
       slides.push({ kind: "stat", label: "Your biggest gaming day", value: prettyDate(day), sub: `${hrs(min)} hours, mostly ${game}` });
     }
 
-    const ach = events.filter((e) => e.type === "achievement" && e.ts.getTime() >= yStart);
     if (ach.length) {
       const [topGame] = top(sumBy(ach, (e) => e.payload.game as string, () => 1), 1);
       slides.push({
