@@ -1,5 +1,5 @@
 import type { Importer, NormalisedEvent, Section, Slide } from "@/lib/types";
-import { MONTHS, count, nf, sumBy, top } from "@/lib/stats";
+import { MONTHS, count, nf, prettyDate, sumBy, top } from "@/lib/stats";
 import { local } from "@/lib/time";
 import { makeGuess, makeQuiz, makeReveal, partPersona } from "@/lib/quiz";
 import { fetchScrobbles } from "./lastfm";
@@ -74,6 +74,18 @@ export const music: Importer = {
     }
     if (!plays.length) return null;
 
+    // How much of the year do we actually have? Say so instead of claiming "this year".
+    const times = plays.map((p) => p.ts.getTime());
+    const firstDay = local(new Date(Math.min(...times))).date;
+    const lastDay = local(new Date(Math.max(...times))).date;
+    const spanDays = Math.round((Date.parse(lastDay) - Date.parse(firstDay)) / 86_400_000) + 1;
+    const partial = firstDay > `${year}-01-31` || lastDay < `${year}-11-30`;
+    const period = !partial
+      ? `in ${year}`
+      : firstDay === lastDay
+        ? `on ${prettyDate(firstDay)}`
+        : `between ${prettyDate(firstDay)} and ${prettyDate(lastDay)}`;
+
     const artists = count(plays, (p) => p.artist);
     const tracks = count(plays, (p) => `${p.track} — ${p.artist}`);
     const albums = count(plays, (p) => (p.album ? `${p.album} — ${p.artist}` : null));
@@ -89,7 +101,7 @@ export const music: Importer = {
     const bestMonth = months.indexOf(Math.max(...months));
 
     const artistQuiz = makeQuiz({
-      question: `Who was your #1 artist in ${year}?`,
+      question: `Who was your #1 artist ${period}?`,
       correct: { label: topArtist[0], sub: `${nf.format(topArtist[1])} plays` },
       others: top(artists, 12).slice(1).map(([name, n]) => ({ label: name, sub: `${nf.format(n)} plays` })),
       reveal: `${topArtist[0]}, with ${nf.format(topArtist[1])} plays.`,
@@ -98,11 +110,19 @@ export const music: Importer = {
 
     const slides: Slide[] = [];
 
+    if (partial)
+      slides.push({
+        kind: "stat",
+        label: "Music data so far",
+        value: `${nf.format(spanDays)} ${spanDays === 1 ? "day" : "days"}`,
+        sub: `${prettyDate(firstDay)} to ${prettyDate(lastDay)}. Not the whole year yet.`,
+      });
+
     const totalMs = streams.reduce((s, e) => s + (e.payload.ms as number), 0) + apiMs;
     if (streams.length || apiMs) {
       slides.push(
         makeGuess({
-          question: `How many minutes do you think you listened to music on Spotify in ${year}?`,
+          question: `How many minutes do you think you listened to music on Spotify ${period}?`,
           answer: Math.round(totalMs / 60_000),
           unit: "minutes",
           reveal: `That's ${(totalMs / 86_400_000).toFixed(1)} days of non-stop music.`,
@@ -139,11 +159,12 @@ export const music: Importer = {
         { name: "Evening", value: parts[3] },
       ],
     });
-    slides.push({
-      kind: "bars",
-      label: `Listening by month · busiest was ${MONTHS[bestMonth]}`,
-      items: months.map((value, i) => ({ name: MONTHS[i], value })),
-    });
+    if (months.filter(Boolean).length >= 3)
+      slides.push({
+        kind: "bars",
+        label: `Listening by month · busiest was ${MONTHS[bestMonth]}`,
+        items: months.map((value, i) => ({ name: MONTHS[i], value })),
+      });
 
     const skipPct = streams.length >= 100 ? Math.round((streams.filter((e) => e.payload.skipped).length / streams.length) * 100) : 0;
     if (skipPct >= 35) {
