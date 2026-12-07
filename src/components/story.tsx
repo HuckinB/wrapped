@@ -24,14 +24,13 @@ const PALETTES: Record<string, Palette> = {
   google: ["#ef4444", "#f59e0b", "#3b82f6"],
   claude: ["#d97757", "#c2410c", "#f59e0b"],
   chatgpt: ["#10a37f", "#0d9488", "#6366f1"],
-  home: ["#14b8a6", "#0ea5e9", "#f59e0b"],
 };
 const FALLBACK: Palette[] = [
   ["#f97316", "#ef4444", "#eab308"],
   ["#3b82f6", "#06b6d4", "#8b5cf6"],
   ["#ec4899", "#f43f5e", "#f59e0b"],
 ];
-const EMOJI: Record<string, string> = { music: "🎧", github: "💻", steam: "🎮", tiktok: "📱", snapchat: "👻", discord: "🎙️", google: "🔎", claude: "🧠", chatgpt: "💬", home: "🏠" };
+const EMOJI: Record<string, string> = { music: "🎧", github: "💻", steam: "🎮", tiktok: "📱", snapchat: "👻", discord: "🎙️", google: "🔎", claude: "🧠", chatgpt: "💬" };
 
 const DURATION = { intro: 4500, chapter: 2800, slide: 6500 } as const;
 const nf = new Intl.NumberFormat("en-GB");

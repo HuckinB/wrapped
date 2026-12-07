@@ -70,6 +70,5 @@ export const automatic: { name: string; how: string }[] = [
   { name: "GitHub and Spotify (recent plays)", how: "Use Connect above, then: npm run import github · npm run import music" },
   { name: "Steam", how: "Set STEAM_API_KEY and STEAM_ID, then run npm run snapshot daily so playtime can be diffed" },
   { name: "Last.fm", how: "Set LASTFM_USER and LASTFM_API_KEY, then npm run import music" },
-  { name: "Home Assistant", how: "Set HA_URL, HA_TOKEN and HA_ENTITIES, then npm run import home" },
   { name: "Everything at once", how: "npm run import all (skips anything not configured)" },
 ];
