@@ -107,7 +107,7 @@ export function AdminClient({ uploaders }: { uploaders: U[] }) {
         </section>
       )}
 
-      <Connections secret={secret} />
+      <Connections secret={secret} isOwner={me.isOwner} />
       <h2 className="mt-10 text-lg font-black tracking-tight">Upload an export</h2>
       <UploadForm uploaders={uploaders} secret={secret} guides={guides} />
 

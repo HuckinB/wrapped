@@ -30,7 +30,7 @@ First deploy
 Cron (crontab -e as devops). Put the secret in a file: `echo 'SECRET' > /home/devops/.wrapped-secret && chmod 600 /home/devops/.wrapped-secret`
 ```
 */30 * * * * curl -fsS -m 120 -X POST -H "x-import-secret: $(cat /home/devops/.wrapped-secret)" https://wrapped.huckinb.com/api/import/music?all=1 >/dev/null
-15 4 * * *   curl -fsS -m 300 -X POST -H "x-import-secret: $(cat /home/devops/.wrapped-secret)" https://wrapped.huckinb.com/api/import/steam >/dev/null
+15 4 * * *   curl -fsS -m 300 -X POST -H "x-import-secret: $(cat /home/devops/.wrapped-secret)" https://wrapped.huckinb.com/api/import/steam?all=1 >/dev/null
 30 4 * * *   curl -fsS -m 300 -X POST -H "x-import-secret: $(cat /home/devops/.wrapped-secret)" https://wrapped.huckinb.com/api/import/github?all=1 >/dev/null
 ```
 
@@ -42,4 +42,4 @@ Run `npm run db:init` again after deploying (adds `users` and `invites`; your ac
 - Friends sign up at `/join`, get a personal key (shown once) and a public link at `/u/<handle>/<year>`. They can make it private or delete their data/account from `/admin`.
 - The Spotify app is in development mode: add each friend's Spotify email under User Management in the Spotify dashboard (max 25) before they press Connect, or have them use the ZIP upload.
 - `WRAPPED_FRIEND_UPLOAD_MB` caps friend uploads (default 500).
-- Steam and Last.fm are env-configured, so they stay owner-only.
+- Steam: friends connect with Steam sign-in (OpenID, only their public SteamID is stored) and your STEAM_API_KEY does the reading. Their profile must be public. Last.fm stays owner-only.

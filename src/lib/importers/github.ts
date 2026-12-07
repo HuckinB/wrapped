@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Importer, NormalisedEvent, Section } from "@/lib/types";
 import { longestStreak, nf, top } from "@/lib/stats";
 import { makeGuess, makeQuiz } from "@/lib/quiz";
@@ -75,20 +76,25 @@ export const github: Importer = {
         if (d.contributionCount > 0)
           events.push({ type: "day", key: d.date, ts: new Date(d.date + "T12:00:00Z"), payload: { count: d.contributionCount } });
 
-    for (const r of c.commitContributionsByRepository)
+    // Friends' private repo names are never stored (their page is public); the owner opted in to showing his own.
+    let hiddenN = 0;
+    for (const r of c.commitContributionsByRepository) {
+      const own = r.repository.owner.login.toLowerCase() === login.toLowerCase();
+      const hide = r.repository.isPrivate && !owner;
       events.push({
         type: "repo",
-        key: `${year}:${r.repository.nameWithOwner}`,
+        key: hide ? `${year}:${createHash("sha1").update(r.repository.nameWithOwner).digest("hex")}` : `${year}:${r.repository.nameWithOwner}`,
         ts: new Date(`${year}-12-31T12:00:00Z`),
         payload: {
-          name: r.repository.nameWithOwner,
+          name: hide ? `Private repo ${++hiddenN}` : r.repository.nameWithOwner,
           private: r.repository.isPrivate,
-          owner: r.repository.owner.login,
-          own: r.repository.owner.login.toLowerCase() === login.toLowerCase(),
+          owner: hide && !own ? "Other organisations" : r.repository.owner.login,
+          own,
           language: r.repository.primaryLanguage?.name ?? null,
           commits: r.contributions.totalCount,
         },
       });
+    }
 
     events.push({
       type: "totals",

@@ -1,4 +1,5 @@
 import { OWNER } from "@/lib/users";
+import { getConnection } from "@/lib/oauth/connections";
 import type { Importer, NormalisedEvent, Section, Slide } from "@/lib/types";
 import { MONTHS, nf, prettyDate, sumBy, top } from "@/lib/stats";
 import { local } from "@/lib/time";
@@ -43,10 +44,14 @@ export const steam: Importer = {
   lookbackDays: 7,
 
   async run({ year, userId }) {
-    if (userId !== OWNER) return []; // env-configured, owner only
+    const conn = await getConnection(userId, "steam");
+    const steamid = conn?.accountId ?? (userId === OWNER ? process.env.STEAM_ID : undefined);
+    if (!steamid) {
+      if (userId !== OWNER) return [];
+      throw new Error("Connect Steam on /admin (or set STEAM_ID)");
+    }
     const key = process.env.STEAM_API_KEY;
-    const steamid = process.env.STEAM_ID;
-    if (!key || !steamid) throw new Error("STEAM_API_KEY / STEAM_ID not set");
+    if (!key) throw new Error("STEAM_API_KEY is not set on the server");
 
     const owned = await api<{ response: { games?: Owned[] } }>("IPlayerService/GetOwnedGames/v1/", {
       key,

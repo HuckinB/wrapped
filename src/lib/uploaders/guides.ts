@@ -68,7 +68,48 @@ export const guides: Record<string, Guide> = {
 // Sources that pull on their own. Run from the project folder (or the VPS cron).
 export const automatic: { name: string; how: string }[] = [
   { name: "GitHub and Spotify (recent plays)", how: "Use Connect above, then: npm run import github · npm run import music" },
-  { name: "Steam", how: "Set STEAM_API_KEY and STEAM_ID, then run npm run snapshot daily so playtime can be diffed" },
+  { name: "Steam", how: "Set STEAM_API_KEY, then Connect Steam above (or set STEAM_ID). The daily cron snapshots playtime for every connected user" },
   { name: "Last.fm", how: "Set LASTFM_USER and LASTFM_API_KEY, then npm run import music" },
   { name: "Everything at once", how: "npm run import all (skips anything not configured)" },
 ];
+
+// Shown under each connection on /admin: exactly what is read, kept, and what the limits are.
+export type ConnectionInfo = { import: string; reads: string; keeps: string; limits: string[] };
+
+export const connectionInfo: Record<string, ConnectionInfo> = {
+  github: {
+    import: "github",
+    reads:
+      "Your contribution calendar, commit, pull request, issue and review counts, and which repositories you committed to (including private and organisation repos). Read-only. Code, commit messages and file contents are never read.",
+    keeps:
+      "Contributions per day, commits per repository, languages and totals. Private repository names are not stored for friends, they show as “Private repo 1”, “Private repo 2”. Public repo names do appear on your page.",
+    limits: [
+      "Imports run once when you connect and then daily.",
+      "Organisations that restrict third-party apps need an owner to approve this app, or their commits will be missing.",
+      "You can disconnect at any time here, and revoke access in GitHub → Settings → Applications.",
+    ],
+  },
+  spotify: {
+    import: "music",
+    reads:
+      "Your last 50 played tracks (Spotify never gives more than that), checked every 30 minutes. Read-only, it cannot play, skip or change anything.",
+    keeps: "Track, artist, album, how long you played it, and when. Nothing else from your account.",
+    limits: [
+      "Connecting only collects plays from the day you connect onwards. It cannot see earlier history.",
+      "For your whole year, also upload your Extended streaming history in “Upload an export” below. It takes Spotify up to 30 days to send.",
+      "This app is in Spotify's development mode, so your Spotify email must be added by Brandon first. If you see “User not registered in the Developer Dashboard”, send him your Spotify email.",
+      "Your page states exactly which dates the music data covers.",
+    ],
+  },
+  steam: {
+    import: "steam",
+    reads:
+      "Using Steam's own sign-in, we only receive your public SteamID. Steam never gives us a password or token. We then read your public games, playtime and achievements through Steam's web API.",
+    keeps: "Total playtime per game (a snapshot once a day), achievement unlock times and library size.",
+    limits: [
+      "Your Steam profile must be public: Steam → Profile → Edit Profile → Privacy Settings → set both “My profile” and “Game details” to Public. Otherwise nothing can be read.",
+      "Steam only reports lifetime playtime, so hours for the year are counted from the day you connect. Before then you only get achievement dates and games played.",
+      "Snapshots run once a day.",
+    ],
+  },
+};
