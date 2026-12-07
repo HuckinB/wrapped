@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import type { Importer, NormalisedEvent, Section } from "@/lib/types";
 import { longestStreak, nf, top } from "@/lib/stats";
 import { makeGuess, makeQuiz } from "@/lib/quiz";
@@ -74,10 +73,10 @@ export const github: Importer = {
     for (const r of c.commitContributionsByRepository)
       events.push({
         type: "repo",
-        key: `${year}:${r.repository.isPrivate ? "private-" + createHash("sha1").update(r.repository.nameWithOwner).digest("hex").slice(0, 12) : r.repository.nameWithOwner}`,
+        key: `${year}:${r.repository.nameWithOwner}`,
         ts: new Date(`${year}-12-31T12:00:00Z`),
         payload: {
-          name: r.repository.isPrivate ? "Private repo" : r.repository.nameWithOwner, // private names are never stored
+          name: r.repository.nameWithOwner,
           private: r.repository.isPrivate,
           owner: r.repository.owner.login,
           own: r.repository.owner.login.toLowerCase() === login.toLowerCase(),
@@ -120,11 +119,13 @@ export const github: Importer = {
     const ownerMap = new Map<string, number>();
     let privateCommits = 0;
     let allCommits = 0;
-    // Private repos get anonymous labels ("Private repo 1 · acme"), numbered by activity.
+    // Private repo names are shown by default; set WRAPPED_HIDE_PRIVATE_REPOS=1 to anonymise them.
+    const hide = process.env.WRAPPED_HIDE_PRIVATE_REPOS === "1";
     const privates = repos.map((r) => r.payload as RepoP).filter((p) => p.private).sort((a, b) => b.commits - a.commits);
-    const label = new Map<RepoP, string>(privates.map((p, i) => [p, `Private repo ${i + 1}${p.own === false && p.owner ? ` · ${p.owner}` : ""}`]));
+    const label = new Map<RepoP, string>(hide ? privates.map((p, i) => [p, `Private repo ${i + 1}${p.own === false && p.owner ? ` · ${p.owner}` : ""}`]) : []);
     for (const r of repos) {
       const p = r.payload as RepoP;
+      if (p.name === "Private repo") continue; // legacy anonymised rows from earlier imports
       const name = label.get(p) ?? p.name;
       repoMap.set(name, (repoMap.get(name) ?? 0) + p.commits);
       if (p.language) langMap.set(p.language, (langMap.get(p.language) ?? 0) + p.commits);
