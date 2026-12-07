@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
+import { isAuthed } from "@/lib/auth";
 import { runImport } from "@/lib/run-import";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request, { params }: { params: Promise<{ platform: string }> }) {
-  if (req.headers.get("x-import-secret") !== process.env.IMPORT_SECRET || !process.env.IMPORT_SECRET)
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!isAuthed(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   const { platform } = await params;
   const year = Number(new URL(req.url).searchParams.get("year") ?? new Date().getFullYear());

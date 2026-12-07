@@ -1,6 +1,7 @@
 import type { ResultSetHeader, RowDataPacket } from "mysql2";
 import { db } from "./db";
 import { getImporter, importers } from "./importers";
+import { getUploader } from "./uploaders";
 import type { NormalisedEvent, Section } from "./types";
 
 const json = <T>(v: unknown): T => (typeof v === "string" ? (JSON.parse(v) as T) : (v as T));
@@ -34,24 +35,40 @@ export async function aggregatePlatform(platform: string, userId: string, year: 
   return section;
 }
 
-export async function runImport(platform: string, userId: string, year: number) {
-  const importer = getImporter(platform);
-  if (!importer) throw new Error(`Unknown platform: ${platform}`);
-
-  const events = await importer.run({ userId, year });
-
-  for (let i = 0; i < events.length; i += 500) {
+export async function storeEvents(platform: string, userId: string, events: NormalisedEvent[]) {
+  for (let i = 0; i < events.length; i += 1000) {
     const batch = events
-      .slice(i, i + 500)
+      .slice(i, i + 1000)
       .map((e) => [userId, platform, e.type, e.key, e.ts, JSON.stringify(e.payload)]);
     await db().query<ResultSetHeader>(
       "insert into events (user_id, platform, type, `key`, ts, payload) values ? on duplicate key update ts = values(ts), payload = values(payload)",
       [batch],
     );
   }
+}
+
+export async function runImport(platform: string, userId: string, year: number) {
+  const importer = getImporter(platform);
+  if (!importer) throw new Error(`Unknown platform: ${platform}`);
+
+  const events = await importer.run({ userId, year });
+  await storeEvents(platform, userId, events);
 
   const section = await aggregatePlatform(platform, userId, year);
   return { events: events.length, section: Boolean(section) };
+}
+
+// Export-file uploads (Spotify ZIP etc.): parse in memory, store events, re-aggregate every year touched.
+export async function runUpload(uploaderId: string, userId: string, file: Uint8Array) {
+  const uploader = getUploader(uploaderId);
+  if (!uploader) throw new Error(`Unknown uploader: ${uploaderId}`);
+
+  const events = uploader.parse(file);
+  await storeEvents(uploader.platform, userId, events);
+
+  const years = [...new Set(events.map((e) => e.ts.getUTCFullYear()))].sort();
+  for (const y of years) await aggregatePlatform(uploader.platform, userId, y);
+  return { events: events.length, years };
 }
 
 export async function loadSections(userId: string, year: number): Promise<Section[]> {
