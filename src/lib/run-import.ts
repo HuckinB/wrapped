@@ -12,7 +12,7 @@ export async function aggregatePlatform(platform: string, userId: string, year: 
 
   const [rows] = await db().query<(RowDataPacket & NormalisedEvent)[]>(
     "select type, `key`, ts, payload from events where user_id = ? and platform = ? and ts >= ? and ts < ?",
-    [userId, platform, new Date(Date.UTC(year, 0, 1)), new Date(Date.UTC(year + 1, 0, 1))],
+    [userId, platform, new Date(Date.UTC(year, 0, 1) - (importer.lookbackDays ?? 0) * 86_400_000), new Date(Date.UTC(year + 1, 0, 1))],
   );
 
   const events: NormalisedEvent[] = rows.map((r) => ({
