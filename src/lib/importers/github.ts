@@ -12,9 +12,10 @@ query($login:String!,$from:DateTime!,$to:DateTime!){
       totalPullRequestContributions
       totalIssueContributions
       totalPullRequestReviewContributions
+      restrictedContributionsCount
       contributionCalendar{ weeks{ contributionDays{ date contributionCount } } }
       commitContributionsByRepository(maxRepositories:100){
-        repository{ nameWithOwner isPrivate primaryLanguage{ name } }
+        repository{ nameWithOwner isPrivate owner{ login } primaryLanguage{ name } }
         contributions{ totalCount }
       }
     }
@@ -29,9 +30,10 @@ type Resp = {
         totalPullRequestContributions: number;
         totalIssueContributions: number;
         totalPullRequestReviewContributions: number;
+        restrictedContributionsCount: number;
         contributionCalendar: { weeks: { contributionDays: { date: string; contributionCount: number }[] }[] };
         commitContributionsByRepository: {
-          repository: { nameWithOwner: string; isPrivate: boolean; primaryLanguage: { name: string } | null };
+          repository: { nameWithOwner: string; isPrivate: boolean; owner: { login: string }; primaryLanguage: { name: string } | null };
           contributions: { totalCount: number };
         }[];
       };
@@ -75,8 +77,10 @@ export const github: Importer = {
         key: `${year}:${r.repository.isPrivate ? "private-" + createHash("sha1").update(r.repository.nameWithOwner).digest("hex").slice(0, 12) : r.repository.nameWithOwner}`,
         ts: new Date(`${year}-12-31T12:00:00Z`),
         payload: {
-          name: r.repository.isPrivate ? "Private repo" : r.repository.nameWithOwner,
+          name: r.repository.isPrivate ? "Private repo" : r.repository.nameWithOwner, // private names are never stored
           private: r.repository.isPrivate,
+          owner: r.repository.owner.login,
+          own: r.repository.owner.login.toLowerCase() === login.toLowerCase(),
           language: r.repository.primaryLanguage?.name ?? null,
           commits: r.contributions.totalCount,
         },
@@ -91,6 +95,7 @@ export const github: Importer = {
         prs: c.totalPullRequestContributions,
         issues: c.totalIssueContributions,
         reviews: c.totalPullRequestReviewContributions,
+        restricted: c.restrictedContributionsCount,
       },
     });
 
@@ -109,12 +114,23 @@ export const github: Importer = {
     const busiest = days.reduce((a, b) => ((b.payload.count as number) > (a.payload.count as number) ? b : a));
     const streak = longestStreak(days.map((d) => d.key));
 
+    type RepoP = { name: string; language: string | null; commits: number; private?: boolean; owner?: string; own?: boolean };
     const repoMap = new Map<string, number>();
     const langMap = new Map<string, number>();
+    const ownerMap = new Map<string, number>();
+    let privateCommits = 0;
+    let allCommits = 0;
+    // Private repos get anonymous labels ("Private repo 1 · acme"), numbered by activity.
+    const privates = repos.map((r) => r.payload as RepoP).filter((p) => p.private).sort((a, b) => b.commits - a.commits);
+    const label = new Map<RepoP, string>(privates.map((p, i) => [p, `Private repo ${i + 1}${p.own === false && p.owner ? ` · ${p.owner}` : ""}`]));
     for (const r of repos) {
-      const p = r.payload as { name: string; language: string | null; commits: number };
-      repoMap.set(p.name, (repoMap.get(p.name) ?? 0) + p.commits);
+      const p = r.payload as RepoP;
+      const name = label.get(p) ?? p.name;
+      repoMap.set(name, (repoMap.get(name) ?? 0) + p.commits);
       if (p.language) langMap.set(p.language, (langMap.get(p.language) ?? 0) + p.commits);
+      if (p.owner) ownerMap.set(p.own ? "Personal" : p.owner, (ownerMap.get(p.own ? "Personal" : p.owner) ?? 0) + p.commits);
+      allCommits += p.commits;
+      if (p.private) privateCommits += p.commits;
     }
 
     const topLang = top(langMap, 1)[0];
@@ -146,6 +162,19 @@ export const github: Importer = {
       ...(langQuiz ? [langQuiz] : []),
       { kind: "bars", label: "Top languages", items: top(langMap, 5).map(([name, value]) => ({ name, value })) },
     ];
+    if (privateCommits > 0 && allCommits > 0)
+      slides.push({
+        kind: "stat",
+        label: "Of your commits were in private repos",
+        value: `${Math.round((privateCommits / allCommits) * 100)}%`,
+        sub: `${nf.format(privateCommits)} private · ${nf.format(allCommits - privateCommits)} public`,
+      });
+    if (ownerMap.size > 1)
+      slides.push({
+        kind: "list",
+        label: "Where you commit",
+        items: top(ownerMap, 4).map(([name, n]) => ({ name, value: `${nf.format(n)} commits` })),
+      });
     if (totals && (totals.prs || totals.reviews))
       slides.push({
         kind: "stat",

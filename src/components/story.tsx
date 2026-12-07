@@ -4,6 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import type { Section, Slide } from "@/lib/types";
 import { Burst, d } from "./fx";
 import { Guess, Quiz, Reveal } from "./interactive";
+import { ShareCards } from "./share-cards";
+import { Marquee, Motif, Sticker } from "./motifs";
+import { PALETTES, emojiFor, paletteFor, type Palette } from "@/lib/theme";
 
 type Frame =
   | { type: "intro" }
@@ -11,32 +14,9 @@ type Frame =
   | { type: "slide"; section: Section; slide: Slide; idx: number; n: number }
   | { type: "outro" };
 
-type Palette = [string, string, string];
-
-const PALETTES: Record<string, Palette> = {
-  intro: ["#6366f1", "#a855f7", "#ec4899"],
-  music: ["#d946ef", "#7c3aed", "#1db954"],
-  github: ["#10b981", "#0891b2", "#84cc16"],
-  steam: ["#0ea5e9", "#4f46e5", "#22d3ee"],
-  tiktok: ["#ff0050", "#00f2ea", "#8b5cf6"],
-  snapchat: ["#eab308", "#f97316", "#a855f7"],
-  discord: ["#5865f2", "#7c3aed", "#ec4899"],
-  google: ["#ef4444", "#f59e0b", "#3b82f6"],
-  claude: ["#d97757", "#c2410c", "#f59e0b"],
-  chatgpt: ["#10a37f", "#0d9488", "#6366f1"],
-};
-const FALLBACK: Palette[] = [
-  ["#f97316", "#ef4444", "#eab308"],
-  ["#3b82f6", "#06b6d4", "#8b5cf6"],
-  ["#ec4899", "#f43f5e", "#f59e0b"],
-];
-const EMOJI: Record<string, string> = { music: "🎧", github: "💻", steam: "🎮", tiktok: "📱", snapchat: "👻", discord: "🎙️", google: "🔎", claude: "🧠", chatgpt: "💬" };
-
 const DURATION = { intro: 4500, chapter: 2800, slide: 6500 } as const;
 const nf = new Intl.NumberFormat("en-GB");
 
-const paletteFor = (s: Section, idx: number) => PALETTES[s.platform] ?? FALLBACK[idx % FALLBACK.length];
-const emojiFor = (s: Section) => EMOJI[s.platform] ?? "✨";
 
 export function Story({ year, sections }: { year: number; sections: Section[] }) {
   const frames = useMemo<Frame[]>(
@@ -108,7 +88,7 @@ export function Story({ year, sections }: { year: number; sections: Section[] })
 
   return (
     <main ref={mainRef} className="relative h-dvh select-none overflow-hidden bg-zinc-950 text-white">
-      <Backdrop palette={palette} hue={hue} emoji={emoji} />
+      <Backdrop palette={palette} hue={hue} emoji={emoji} platform={frame.type === "intro" || frame.type === "outro" ? "intro" : frame.section.platform} title={frame.type === "intro" || frame.type === "outro" ? "Wrapped" : frame.section.title} />
       {(frame.type === "intro" || frame.type === "outro") && <Sparkles />}
 
       {/* progress */}
@@ -234,7 +214,7 @@ export function Story({ year, sections }: { year: number; sections: Section[] })
   );
 }
 
-function Backdrop({ palette, hue, emoji }: { palette: Palette; hue: number; emoji: string }) {
+function Backdrop({ palette, hue, emoji, platform, title }: { palette: Palette; hue: number; emoji: string; platform: string; title: string }) {
   const blob = "absolute rounded-full blur-3xl transition-colors duration-1000 will-change-transform";
   const bubbles = useMemo(
     () =>
@@ -277,6 +257,8 @@ function Backdrop({ palette, hue, emoji }: { palette: Palette; hue: number; emoj
         />
       ))}
 
+      <Marquee text={title} />
+      <Motif platform={platform} />
       <div className="absolute inset-0 bg-black/10" />
       <div className="grain absolute inset-0" />
     </div>
@@ -355,14 +337,16 @@ function FrameView({
   if (frame.type === "chapter")
     return (
       <>
+        <div className="anim-wipe pointer-events-none fixed inset-0" style={{ background: paletteFor(frame.section, frame.idx)[0] }} />
+        <span className="outline-text pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-[58vmin] font-black leading-none opacity-50">
+          {String(frame.idx + 1).padStart(2, "0")}
+        </span>
         <Burst />
-        <div className="anim-pop text-8xl" style={d(100)}>
-          {emojiFor(frame.section)}
-        </div>
+        <Sticker emoji={emojiFor(frame.section)} text={`${frame.section.title} ✦ ${year} ✦ wrapped ✦ ${frame.section.title} ✦ ${year} ✦ wrapped ✦ `} />
         <p className="anim-rise mt-6 text-xs font-bold uppercase tracking-[0.3em] text-white/70" style={d(300)}>
           Chapter {String(frame.idx + 1).padStart(2, "0")}
         </p>
-        <h2 className="anim-rise mt-2 text-6xl font-black tracking-tighter" style={d(450)}>
+        <h2 className={`anim-rise mt-2 text-6xl font-black tracking-tighter ${frame.section.platform === "tiktok" ? "anim-glitch" : ""}`} style={d(450)}>
           {frame.section.title}
         </h2>
       </>
@@ -389,7 +373,7 @@ function FrameView({
       {slide.kind === "stat" && (
         <>
           <Burst />
-          <Stat value={slide.value} sub={slide.sub} />
+          <Stat value={slide.value} sub={slide.sub} glitch={section.platform === "tiktok"} />
         </>
       )}
       {slide.kind === "list" && <Ranking items={slide.items} />}
@@ -427,12 +411,12 @@ function CountUp({ num, suffix }: { num: number; suffix: string }) {
   );
 }
 
-function Stat({ value, sub }: { value: string; sub?: string }) {
+function Stat({ value, sub, glitch }: { value: string; sub?: string; glitch?: boolean }) {
   const m = value.match(/^(\d[\d,]*)(.*)$/);
   const size = value.length > 18 ? "text-4xl" : value.length > 11 ? "text-5xl" : value.length > 7 ? "text-6xl" : "text-8xl";
   return (
-    <>
-      <p className={`anim-pop shine-text break-words font-black leading-[1.05] tracking-tighter drop-shadow-[0_0_28px_rgba(255,255,255,0.45)] ${size}`} style={d(250)}>
+    <div style={{ transform: "perspective(900px) rotateY(calc(var(--px, 0) * 9deg)) rotateX(calc(var(--py, 0) * -9deg))", transition: "transform .12s ease-out" }}>
+      <p className={`anim-pop shine-text break-words font-black leading-[1.05] tracking-tighter drop-shadow-[0_0_28px_rgba(255,255,255,0.45)] ${size} ${glitch ? "anim-glitch" : ""}`} style={d(250)}>
         {m ? <CountUp num={Number(m[1].replace(/,/g, ""))} suffix={m[2]} /> : value}
       </p>
       {sub && (
@@ -440,7 +424,7 @@ function Stat({ value, sub }: { value: string; sub?: string }) {
           {sub}
         </p>
       )}
-    </>
+    </div>
   );
 }
 
@@ -509,10 +493,6 @@ function Bars({ items }: { items: { name: string; value: number }[] }) {
 }
 
 function Recap({ year, sections, score }: { year: number; sections: Section[]; score: { right: number; total: number } }) {
-  const cards = sections.flatMap((s) => {
-    const stat = s.slides.find((x): x is Extract<Slide, { kind: "stat" }> => x.kind === "stat");
-    return stat ? [{ s, stat }] : [];
-  });
   return (
     <>
       <h2 className="anim-pop shine-text text-5xl font-black leading-none tracking-tighter">That&apos;s a wrap</h2>
@@ -524,17 +504,11 @@ function Recap({ year, sections, score }: { year: number; sections: Section[]; s
           🏆 {score.right}/{score.total} guesses right
         </p>
       )}
-      <div className="mt-6 grid grid-cols-2 gap-3 pb-24 text-left">
-        {cards.map(({ s, stat }, n) => (
-          <div key={s.platform} className="anim-rise rounded-2xl bg-white/15 p-4 backdrop-blur" style={d(400 + n * 150)}>
-            <p className="text-[11px] font-bold uppercase tracking-widest text-white/70">
-              {emojiFor(s)} {s.title}
-            </p>
-            <p className="mt-2 truncate text-2xl font-black tracking-tight">{stat.value}</p>
-            <p className="truncate text-xs text-white/65">{stat.label}</p>
-          </div>
-        ))}
-      </div>
+      <p className="anim-rise mt-6 text-xs font-bold uppercase tracking-[0.25em] text-white/70" style={d(350)}>
+        Your share cards
+      </p>
+      <ShareCards year={year} items={[{ id: "recap", title: "recap" }, ...sections.map((x) => ({ id: x.platform, title: x.title }))]} />
+      <div className="h-20" />
     </>
   );
 }

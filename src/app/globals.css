@@ -69,3 +69,44 @@ body {
 .wrapped-range { -webkit-appearance: none; appearance: none; width: 100%; height: 14px; border-radius: 999px; background: rgb(255 255 255 / .25); outline: none; touch-action: pan-y; }
 .wrapped-range::-webkit-slider-thumb { -webkit-appearance: none; width: 36px; height: 36px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 7px rgb(255 255 255 / .25), 0 6px 20px rgb(0 0 0 / .35); cursor: grab; }
 .wrapped-range::-moz-range-thumb { width: 36px; height: 36px; border: none; border-radius: 50%; background: #fff; box-shadow: 0 0 0 7px rgb(255 255 255 / .25), 0 6px 20px rgb(0 0 0 / .35); cursor: grab; }
+
+/* Signature motifs */
+.outline-text { color: transparent; -webkit-text-stroke: 2px rgb(255 255 255 / .55); }
+@keyframes marquee { to { transform: translateX(-50%) } }
+@keyframes marquee-rev { from { transform: translateX(-50%) } to { transform: translateX(0) } }
+@keyframes eq { 0%,100% { transform: scaleY(.12) } 50% { transform: scaleY(1) } }
+@keyframes cell { 0%,100% { opacity: .06 } 50% { opacity: .85 } }
+@keyframes scanbar { from { top: -10% } to { top: 110% } }
+@keyframes flash { 0%,100% { opacity: .35 } 50% { opacity: 1 } }
+@keyframes focus { 0%,100% { transform: translate(-50%,-50%) scale(1) } 50% { transform: translate(-50%,-50%) scale(1.5) } }
+@keyframes sweep { from { transform: translateX(-10vw) } to { transform: translateX(110vw) } }
+@keyframes glitch-bar { 0%,92%,100% { opacity: 0; transform: translateX(0) } 94% { opacity: 1; transform: translateX(-4vw) } 97% { opacity: 1; transform: translateX(5vw) } }
+@keyframes orbit { from { transform: rotate(0) translateX(var(--r)) } to { transform: rotate(360deg) translateX(var(--r)) } }
+@keyframes type { 0% { transform: scaleX(0) } 55%,100% { transform: scaleX(1) } }
+@keyframes caret { 50% { opacity: 0 } }
+@keyframes glitch {
+  0%,88%,100% { text-shadow: none; transform: none }
+  90% { text-shadow: 5px 0 #00f2ea, -5px 0 #ff0050; transform: translateX(3px) skewX(-5deg) }
+  93% { text-shadow: -6px 0 #00f2ea, 6px 0 #ff0050; transform: translateX(-4px) }
+  96% { text-shadow: 3px 2px #00f2ea, -3px -2px #ff0050; transform: none }
+}
+@keyframes wipe { 0% { clip-path: circle(0% at 50% 50%); opacity: 1 } 60% { opacity: 1 } 100% { clip-path: circle(150% at 50% 50%); opacity: 0 } }
+.anim-marquee { animation: marquee 38s linear infinite; }
+.anim-marquee-rev { animation: marquee-rev 46s linear infinite; }
+.anim-eq { animation: eq var(--t, 1s) ease-in-out infinite; animation-delay: var(--d, 0ms); }
+.anim-cell { animation: cell var(--t, 3s) ease-in-out infinite; animation-delay: var(--d, 0ms); }
+.anim-scanbar { animation: scanbar 5s linear infinite; }
+.anim-flash { animation: flash 2s ease-in-out infinite; }
+.anim-focus { animation: focus 3.2s ease-in-out infinite; }
+.anim-sweep { animation: sweep var(--t, 4s) linear infinite; animation-delay: var(--d, 0ms); }
+.anim-glitch-bar { animation: glitch-bar 4s steps(1) infinite; animation-delay: var(--d, 0ms); }
+.anim-orbit { animation: orbit var(--t, 10s) linear infinite; animation-delay: var(--d, 0ms); }
+.anim-type { animation: type 3.6s ease-in-out infinite; animation-delay: var(--d, 0ms); }
+.anim-caret { animation: caret 1s steps(1) infinite; }
+.anim-glitch { animation: glitch 3.4s steps(1) infinite; }
+.anim-wipe { animation: wipe 1s cubic-bezier(.5,0,.2,1) both; }
+.anim-spin-12 { animation: spin-slow 14s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .anim-marquee, .anim-marquee-rev, .anim-eq, .anim-cell, .anim-scanbar, .anim-flash, .anim-focus, .anim-sweep, .anim-glitch-bar, .anim-orbit, .anim-type, .anim-caret, .anim-glitch, .anim-spin-12 { animation: none !important; }
+  .anim-wipe { display: none !important; }
+}

@@ -15,8 +15,8 @@ const github: OAuthProvider = {
   label: "GitHub",
   authorizeUrl: "https://github.com/login/oauth/authorize",
   tokenUrl: "https://github.com/login/oauth/access_token",
-  // read:user is enough for the contribution calendar. Add "repo" via GITHUB_OAUTH_SCOPE for private repo breakdowns.
-  scope: process.env.GITHUB_OAUTH_SCOPE ?? "read:user",
+  // "repo" lets the API see commits in private repos (personal and org); read:org lets it see your orgs. Override with GITHUB_OAUTH_SCOPE.
+  scope: process.env.GITHUB_OAUTH_SCOPE ?? "read:user repo read:org",
   pkce: false,
   clientId: () => process.env.WRAPPED_GITHUB_CLIENT_ID ?? process.env.GITHUB_CLIENT_ID,
   clientSecret: () => process.env.WRAPPED_GITHUB_CLIENT_SECRET ?? process.env.GITHUB_CLIENT_SECRET,
