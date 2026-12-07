@@ -24,7 +24,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
   const state = url.searchParams.get("state");
 
   // The sealed cookie proves an authenticated admin started this flow in this browser.
-  let saved: { state: string; verifier: string; provider: string; exp: number };
+  let saved: { uid: string; state: string; verifier: string; provider: string; exp: number };
   try {
     saved = JSON.parse(unseal((await cookies()).get("wrapped_oauth")?.value ?? ""));
   } catch {
@@ -41,7 +41,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
       ...(p.pkce ? { code_verifier: saved.verifier } : {}),
     });
     const acct = await p.account(t.access_token);
-    await saveConnection("me", p.id, {
+    await saveConnection(saved.uid, p.id, {
       accountId: acct.id,
       label: acct.label,
       accessToken: t.access_token,

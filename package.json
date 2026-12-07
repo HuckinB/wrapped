@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "db:init": "tsx scripts/db-init.ts",
     "import": "tsx scripts/import.ts",
+    "invite": "tsx scripts/invite.ts",
     "snapshot": "tsx scripts/import.ts steam"
   },
   "dependencies": {

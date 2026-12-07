@@ -29,7 +29,17 @@ First deploy
 
 Cron (crontab -e as devops). Put the secret in a file: `echo 'SECRET' > /home/devops/.wrapped-secret && chmod 600 /home/devops/.wrapped-secret`
 ```
-*/30 * * * * curl -fsS -m 120 -X POST -H "x-import-secret: $(cat /home/devops/.wrapped-secret)" https://wrapped.huckinb.com/api/import/music >/dev/null
+*/30 * * * * curl -fsS -m 120 -X POST -H "x-import-secret: $(cat /home/devops/.wrapped-secret)" https://wrapped.huckinb.com/api/import/music?all=1 >/dev/null
 15 4 * * *   curl -fsS -m 300 -X POST -H "x-import-secret: $(cat /home/devops/.wrapped-secret)" https://wrapped.huckinb.com/api/import/steam >/dev/null
-30 4 * * *   curl -fsS -m 300 -X POST -H "x-import-secret: $(cat /home/devops/.wrapped-secret)" https://wrapped.huckinb.com/api/import/github >/dev/null
+30 4 * * *   curl -fsS -m 300 -X POST -H "x-import-secret: $(cat /home/devops/.wrapped-secret)" https://wrapped.huckinb.com/api/import/github?all=1 >/dev/null
 ```
+
+## Friends
+
+Run `npm run db:init` again after deploying (adds `users` and `invites`; your account is created as handle `brandon`, override with `WRAPPED_OWNER_HANDLE` / `WRAPPED_OWNER_NAME` before running it).
+
+- Invite someone: `/admin` > "New invite link", or `npm run invite -- "note"`. Links are single use.
+- Friends sign up at `/join`, get a personal key (shown once) and a public link at `/u/<handle>/<year>`. They can make it private or delete their data/account from `/admin`.
+- The Spotify app is in development mode: add each friend's Spotify email under User Management in the Spotify dashboard (max 25) before they press Connect, or have them use the ZIP upload.
+- `WRAPPED_FRIEND_UPLOAD_MB` caps friend uploads (default 500).
+- Steam and Last.fm are env-configured, so they stay owner-only.

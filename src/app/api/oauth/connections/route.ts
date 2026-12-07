@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
-import { isAuthed } from "@/lib/auth";
+import { requestUserId } from "@/lib/session";
 import { listConnections } from "@/lib/oauth/connections";
 import { providers } from "@/lib/oauth/providers";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  if (!isAuthed(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const rows = await listConnections("me");
+  const uid = await requestUserId(req);
+  if (!uid) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const rows = await listConnections(uid);
   return NextResponse.json({
     providers: providers.map((p) => {
       const c = rows.find((r) => r.provider === p.id);

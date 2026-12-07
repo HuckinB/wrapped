@@ -2,6 +2,7 @@ import type { Importer, NormalisedEvent, Section } from "@/lib/types";
 import { longestStreak, nf, top } from "@/lib/stats";
 import { makeGuess, makeQuiz } from "@/lib/quiz";
 import { getConnection } from "@/lib/oauth/connections";
+import { OWNER } from "@/lib/users";
 
 const QUERY = `
 query($login:String!,$from:DateTime!,$to:DateTime!){
@@ -46,9 +47,13 @@ export const github: Importer = {
 
   async run({ userId, year }) {
     const conn = await getConnection(userId, "github");
-    const login = conn?.accountId ?? process.env.GITHUB_USER;
-    const token = conn?.token ?? process.env.GITHUB_TOKEN;
-    if (!login || !token) throw new Error("Connect GitHub on /admin (or set GITHUB_USER / GITHUB_TOKEN)");
+    const owner = userId === OWNER;
+    const login = conn?.accountId ?? (owner ? process.env.GITHUB_USER : undefined);
+    const token = conn?.token ?? (owner ? process.env.GITHUB_TOKEN : undefined);
+    if (!login || !token) {
+      if (!owner) return [];
+      throw new Error("Connect GitHub on /admin (or set GITHUB_USER / GITHUB_TOKEN)");
+    }
 
     const res = await fetch("https://api.github.com/graphql", {
       method: "POST",

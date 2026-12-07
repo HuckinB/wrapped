@@ -33,3 +33,21 @@ create table if not exists connections (
   updated_at timestamp not null default current_timestamp on update current_timestamp,
   primary key (user_id, provider)
 ) default charset = utf8mb4;
+
+create table if not exists users (
+  id varchar(64) not null primary key,
+  handle varchar(32) not null,
+  name varchar(64) not null,
+  key_hash char(64) null,
+  is_public tinyint(1) not null default 1,
+  created_at timestamp not null default current_timestamp,
+  unique key users_handle (handle)
+) default charset = utf8mb4;
+
+create table if not exists invites (
+  code varchar(32) not null primary key,
+  note varchar(255) null,
+  used_by varchar(64) null,
+  used_at timestamp null,
+  created_at timestamp not null default current_timestamp
+) default charset = utf8mb4;

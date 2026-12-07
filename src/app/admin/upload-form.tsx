@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { hdr } from "./hdr";
 import type { Guide } from "@/lib/uploaders/guides";
 
 type U = { id: string; label: string; hint: string; accept: string };
@@ -17,7 +18,7 @@ export function UploadForm({ uploaders, secret, guides }: { uploaders: U[]; secr
   const g = guides[id];
 
   function send() {
-    if (!file || !secret) return;
+    if (!file) return;
     setResult(null);
     setPct(0);
 
@@ -25,7 +26,7 @@ export function UploadForm({ uploaders, secret, guides }: { uploaders: U[]; secr
     body.append("file", file);
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `/api/upload/${id}`);
-    xhr.setRequestHeader("x-import-secret", secret);
+    for (const [k, v] of Object.entries(hdr(secret))) xhr.setRequestHeader(k, v);
     xhr.upload.onprogress = (e) => e.lengthComputable && setPct(Math.round((e.loaded / e.total) * 100));
     xhr.onload = () => {
       setPct(null);
@@ -116,7 +117,7 @@ export function UploadForm({ uploaders, secret, guides }: { uploaders: U[]; secr
 
       <button
         onClick={send}
-        disabled={!file || !secret || busy}
+        disabled={!file || busy}
         className="w-full rounded-full bg-white px-6 py-3 font-bold text-black transition active:scale-95 disabled:opacity-40"
       >
         {busy ? (pct === 100 ? "Processing…" : `Uploading ${pct}%`) : "Import"}

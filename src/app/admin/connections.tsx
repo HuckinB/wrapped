@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { hdr } from "./hdr";
 
 type P = { id: string; label: string; configured: boolean; clientHint: string | null; connected: { account: string; scope: string | null; updatedAt: string } | null };
 
@@ -10,9 +11,8 @@ export function Connections({ secret }: { secret: string }) {
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    if (!secret) return setList(null);
-    const res = await fetch("/api/oauth/connections", { headers: { "x-import-secret": secret } });
-    if (!res.ok) return setMsg({ ok: false, text: res.status === 401 ? "Wrong import secret" : "Could not load connections" });
+    const res = await fetch("/api/oauth/connections", { headers: hdr(secret) });
+    if (!res.ok) return setMsg({ ok: false, text: res.status === 401 ? "Not signed in" : "Could not load connections" });
     setList(((await res.json()) as { providers: P[] }).providers);
   }, [secret]);
 
@@ -29,7 +29,7 @@ export function Connections({ secret }: { secret: string }) {
 
   async function connect(id: string) {
     setBusy(id);
-    const res = await fetch(`/api/oauth/${id}/start`, { method: "POST", headers: { "x-import-secret": secret } });
+    const res = await fetch(`/api/oauth/${id}/start`, { method: "POST", headers: hdr(secret) });
     const data = (await res.json()) as { url?: string; error?: string };
     if (data.url) window.location.href = data.url;
     else {
@@ -40,7 +40,7 @@ export function Connections({ secret }: { secret: string }) {
 
   async function disconnect(id: string) {
     setBusy(id);
-    await fetch(`/api/oauth/${id}/disconnect`, { method: "POST", headers: { "x-import-secret": secret } });
+    await fetch(`/api/oauth/${id}/disconnect`, { method: "POST", headers: hdr(secret) });
     setBusy(null);
     load();
   }
@@ -72,7 +72,7 @@ export function Connections({ secret }: { secret: string }) {
             )}
           </li>
         ))}
-        {!list && <li className="text-sm text-zinc-500">Enter the import secret to load connections.</li>}
+        {!list && <li className="text-sm text-zinc-500">Loading…</li>}
       </ul>
     </section>
   );

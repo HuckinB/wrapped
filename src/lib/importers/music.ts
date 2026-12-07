@@ -1,3 +1,4 @@
+import { OWNER } from "@/lib/users";
 import type { Importer, NormalisedEvent, Section, Slide } from "@/lib/types";
 import { MONTHS, count, nf, prettyDate, sumBy, top } from "@/lib/stats";
 import { local } from "@/lib/time";
@@ -14,7 +15,7 @@ export const music: Importer = {
   platform: "music",
 
   // Pull source (optional). Spotify history arrives via the upload page.
-  run: async ({ year, userId }) => [...(await fetchScrobbles(year)), ...(await fetchRecentPlays(userId))],
+  run: async ({ year, userId }) => [...(userId === OWNER ? await fetchScrobbles(year) : []), ...(await fetchRecentPlays(userId))],
 
   aggregate(events: NormalisedEvent[], year: number): Section | null {
     const streams = events.filter((e) => e.type === "stream");
@@ -110,13 +111,12 @@ export const music: Importer = {
 
     const slides: Slide[] = [];
 
-    if (partial)
-      slides.push({
-        kind: "stat",
-        label: "Music data so far",
-        value: `${nf.format(spanDays)} ${spanDays === 1 ? "day" : "days"}`,
-        sub: `${prettyDate(firstDay)} to ${prettyDate(lastDay)}. Not the whole year yet.`,
-      });
+    slides.push({
+      kind: "stat",
+      label: "Music data covers",
+      value: firstDay === lastDay ? prettyDate(firstDay) : `${prettyDate(firstDay)} to ${prettyDate(lastDay)}`,
+      sub: `${nf.format(plays.length)} plays over ${nf.format(spanDays)} ${spanDays === 1 ? "day" : "days"}${partial ? ". Not the whole year yet." : "."}`,
+    });
 
     const totalMs = streams.reduce((s, e) => s + (e.payload.ms as number), 0) + apiMs;
     if (streams.length || apiMs) {

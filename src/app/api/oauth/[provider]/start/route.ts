@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
-import { isAuthed } from "@/lib/auth";
+import { requestUserId } from "@/lib/session";
 import { seal } from "@/lib/crypto";
 import { getProvider, redirectUri } from "@/lib/oauth/providers";
 
@@ -8,7 +8,8 @@ export const dynamic = "force-dynamic";
 
 // POST (header-authenticated) so the secret never goes in a URL. Returns the provider URL to send the browser to.
 export async function POST(req: Request, { params }: { params: Promise<{ provider: string }> }) {
-  if (!isAuthed(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const uid = await requestUserId(req);
+  if (!uid) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   const { provider } = await params;
   const p = getProvider(provider);
@@ -31,7 +32,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ provide
   }
 
   const res = NextResponse.json({ url: url.toString() });
-  res.cookies.set("wrapped_oauth", seal(JSON.stringify({ state, verifier, provider: p.id, exp: Date.now() + 10 * 60_000 })), {
+  res.cookies.set("wrapped_oauth", seal(JSON.stringify({ uid, state, verifier, provider: p.id, exp: Date.now() + 10 * 60_000 })), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",

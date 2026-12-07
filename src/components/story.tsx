@@ -18,7 +18,7 @@ const DURATION = { intro: 4500, chapter: 2800, slide: 6500 } as const;
 const nf = new Intl.NumberFormat("en-GB");
 
 
-export function Story({ year, sections }: { year: number; sections: Section[] }) {
+export function Story({ year, sections, name = "Brandon", handle }: { year: number; sections: Section[]; name?: string; handle?: string }) {
   const frames = useMemo<Frame[]>(
     () => [
       { type: "intro" },
@@ -77,7 +77,7 @@ export function Story({ year, sections }: { year: number; sections: Section[] })
   const share = async () => {
     const url = window.location.href;
     try {
-      if (navigator.share) await navigator.share({ title: `Brandon's ${year} Wrapped`, url });
+      if (navigator.share) await navigator.share({ title: `${name}'s ${year} Wrapped`, url });
       else {
         await navigator.clipboard.writeText(url);
         setToast("Link copied");
@@ -189,6 +189,8 @@ export function Story({ year, sections }: { year: number; sections: Section[] })
           <FrameView
             frame={frame}
             year={year}
+            name={name}
+            handle={handle}
             sections={sections}
             score={score}
             next={next}
@@ -306,6 +308,8 @@ function Sparkles() {
 function FrameView({
   frame,
   year,
+  name,
+  handle,
   sections,
   score,
   next,
@@ -313,6 +317,8 @@ function FrameView({
 }: {
   frame: Frame;
   year: number;
+  name: string;
+  handle?: string;
   sections: Section[];
   score: { right: number; total: number };
   next: () => void;
@@ -321,7 +327,7 @@ function FrameView({
   if (frame.type === "intro")
     return (
       <>
-        <p className="anim-rise text-lg font-semibold text-white/80">Brandon&apos;s</p>
+        <p className="anim-rise text-lg font-semibold text-white/80">{name}&apos;s</p>
         <h1 className="shine-text anim-pop text-[7rem] font-black leading-none tracking-tighter" style={d(150)}>
           {year}
         </h1>
@@ -352,7 +358,7 @@ function FrameView({
       </>
     );
 
-  if (frame.type === "outro") return <Recap year={year} sections={sections} score={score} />;
+  if (frame.type === "outro") return <Recap year={year} handle={handle} sections={sections} score={score} />;
 
   const { section, slide } = frame;
   return (
@@ -492,7 +498,7 @@ function Bars({ items }: { items: { name: string; value: number }[] }) {
   );
 }
 
-function Recap({ year, sections, score }: { year: number; sections: Section[]; score: { right: number; total: number } }) {
+function Recap({ year, handle, sections, score }: { year: number; handle?: string; sections: Section[]; score: { right: number; total: number } }) {
   return (
     <>
       <h2 className="anim-pop shine-text text-5xl font-black leading-none tracking-tighter">That&apos;s a wrap</h2>
@@ -507,7 +513,7 @@ function Recap({ year, sections, score }: { year: number; sections: Section[]; s
       <p className="anim-rise mt-6 text-xs font-bold uppercase tracking-[0.25em] text-white/70" style={d(350)}>
         Your share cards
       </p>
-      <ShareCards year={year} items={[{ id: "recap", title: "recap" }, ...sections.map((x) => ({ id: x.platform, title: x.title }))]} />
+      <ShareCards year={year} handle={handle} items={[{ id: "recap", title: "recap" }, ...sections.map((x) => ({ id: x.platform, title: x.title }))]} />
       <div className="h-20" />
     </>
   );

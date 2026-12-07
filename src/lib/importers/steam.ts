@@ -1,3 +1,4 @@
+import { OWNER } from "@/lib/users";
 import type { Importer, NormalisedEvent, Section, Slide } from "@/lib/types";
 import { MONTHS, nf, prettyDate, sumBy, top } from "@/lib/stats";
 import { local } from "@/lib/time";
@@ -41,7 +42,8 @@ export const steam: Importer = {
   platform: "steam",
   lookbackDays: 7,
 
-  async run({ year }) {
+  async run({ year, userId }) {
+    if (userId !== OWNER) return []; // env-configured, owner only
     const key = process.env.STEAM_API_KEY;
     const steamid = process.env.STEAM_ID;
     if (!key || !steamid) throw new Error("STEAM_API_KEY / STEAM_ID not set");

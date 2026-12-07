@@ -2,6 +2,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { loadSections } from "@/lib/run-import";
+import { sessionUserId } from "@/lib/session";
+import { OWNER, getUserByHandle, getUserById } from "@/lib/users";
 import { FALLBACK, PALETTES, type Palette } from "@/lib/theme";
 import type { Section, Slide } from "@/lib/types";
 
@@ -9,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 const W = 1080;
 const H = 1920;
-const NAME = "Brandon";
+type Who = { name: string; path: string };
 
 const fonts: Record<number, Buffer> = {};
 async function font(weight: 400 | 800 | 900) {
@@ -22,7 +24,7 @@ type Stat = Extract<Slide, { kind: "stat" }>;
 type List = Extract<Slide, { kind: "list" }>;
 const valueSize = (v: string) => (v.length > 16 ? 70 : v.length > 11 ? 100 : v.length > 7 ? 130 : 170);
 
-function Frame({ p, year, children }: { p: Palette; year: number; children: React.ReactNode }) {
+function Frame({ p, year, who, children }: { p: Palette; year: number; who: Who; children: React.ReactNode }) {
   return (
     <div
       style={{
@@ -40,19 +42,19 @@ function Frame({ p, year, children }: { p: Palette; year: number; children: Reac
       <div style={{ display: "flex", position: "absolute", top: -320, right: -320, width: 1000, height: 1000, borderRadius: 1000, background: "radial-gradient(circle, rgba(255,255,255,0.4), rgba(255,255,255,0))" }} />
       <div style={{ display: "flex", position: "absolute", bottom: -380, left: -380, width: 1100, height: 1100, borderRadius: 1100, background: `radial-gradient(circle, ${p[2]}, rgba(0,0,0,0))`, opacity: 0.8 }} />
       <div style={{ display: "flex", position: "absolute", left: 0, right: 0, bottom: 0, height: 700, background: "linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,0.45))" }} />
-      <div style={{ display: "flex", fontSize: 34, fontWeight: 800, letterSpacing: 8, opacity: 0.85, textTransform: "uppercase" }}>{`${NAME}'s ${year} Wrapped`}</div>
+      <div style={{ display: "flex", fontSize: 34, fontWeight: 800, letterSpacing: 8, opacity: 0.85, textTransform: "uppercase" }}>{`${who.name}'s ${year} Wrapped`}</div>
       {children}
-      <div style={{ display: "flex", marginTop: "auto", fontSize: 38, fontWeight: 800, opacity: 0.9 }}>{`wrapped.huckinb.com/${year}`}</div>
+      <div style={{ display: "flex", marginTop: "auto", fontSize: 38, fontWeight: 800, opacity: 0.9 }}>{`wrapped.huckinb.com/${who.path}`}</div>
     </div>
   );
 }
 
-function SectionCard({ s, p, year }: { s: Section; p: Palette; year: number }) {
+function SectionCard({ s, p, year, who }: { s: Section; p: Palette; year: number; who: Who }) {
   const stats = s.slides.filter((x): x is Stat => x.kind === "stat").slice(0, 2);
   const list = s.slides.find((x): x is List => x.kind === "list");
   return (
-    <Frame p={p} year={year}>
-      <div style={{ display: "flex", marginTop: 90, fontSize: Math.min(230, Math.floor(900 / (Math.max(s.title.length, 1) * 0.7))), fontWeight: 900, letterSpacing: -6, lineHeight: 1.1, whiteSpace: "nowrap", maxWidth: 900, overflow: "hidden", textTransform: "uppercase" }}>{s.title}</div>
+    <Frame p={p} year={year} who={who}>
+      <div style={{ display: "flex", marginTop: 90, fontSize: Math.min(230, Math.floor(900 / (Math.max(s.title.length, 1) * 0.7))), fontWeight: 900, letterSpacing: -6, lineHeight: 1.1, whiteSpace: "nowrap", flexShrink: 0, textTransform: "uppercase" }}>{s.title}</div>
       {stats.map((x) => (
         <div key={x.label} style={{ display: "flex", flexDirection: "column", marginTop: 80 }}>
           <div style={{ display: "flex", fontSize: 36, fontWeight: 800, letterSpacing: 5, opacity: 0.8, textTransform: "uppercase" }}>{cut(x.label, 38)}</div>
@@ -78,20 +80,20 @@ function SectionCard({ s, p, year }: { s: Section; p: Palette; year: number }) {
   );
 }
 
-function RecapCard({ sections, year }: { sections: Section[]; year: number }) {
+function RecapCard({ sections, year, who }: { sections: Section[]; year: number; who: Who }) {
   const rows = sections
-    .map((s) => ({ s, stat: s.slides.find((x): x is Stat => x.kind === "stat") }))
+    .map((s) => ({ s, stat: s.slides.find((x): x is Stat => x.kind === "stat" && !x.label.startsWith("Music data")) }))
     .filter((r): r is { s: Section; stat: Stat } => Boolean(r.stat))
-    .slice(0, 7);
+    .slice(0, 6);
   return (
-    <Frame p={PALETTES.intro} year={year}>
-      <div style={{ display: "flex", marginTop: 60, fontSize: 330, fontWeight: 900, letterSpacing: -18, lineHeight: 1 }}>{String(year)}</div>
-      <div style={{ display: "flex", fontSize: 130, fontWeight: 900, letterSpacing: -5, marginTop: -10 }}>Wrapped</div>
-      <div style={{ display: "flex", flexDirection: "column", marginTop: 70 }}>
+    <Frame p={PALETTES.intro} year={year} who={who}>
+      <div style={{ display: "flex", flexShrink: 0, marginTop: 50, fontSize: 260, fontWeight: 900, letterSpacing: -14, lineHeight: 1 }}>{String(year)}</div>
+      <div style={{ display: "flex", flexShrink: 0, fontSize: 110, fontWeight: 900, letterSpacing: -4, lineHeight: 1.1 }}>Wrapped</div>
+      <div style={{ display: "flex", flexDirection: "column", flexShrink: 0, marginTop: 36 }}>
         {rows.map(({ s, stat }) => (
-          <div key={s.platform} style={{ display: "flex", flexDirection: "column", marginTop: 26, padding: "26px 40px", borderRadius: 36, background: "rgba(0,0,0,0.26)" }}>
+          <div key={s.platform} style={{ display: "flex", flexDirection: "column", flexShrink: 0, marginTop: 18, padding: "20px 36px", borderRadius: 32, background: "rgba(0,0,0,0.26)" }}>
             <div style={{ display: "flex", fontSize: 28, fontWeight: 800, letterSpacing: 5, opacity: 0.75, textTransform: "uppercase" }}>{`${s.title} · ${cut(stat.label, 30)}`}</div>
-            <div style={{ display: "flex", fontSize: 66, fontWeight: 900, letterSpacing: -2 }}>{cut(stat.value, 22)}</div>
+            <div style={{ display: "flex", fontSize: 62, fontWeight: 900, letterSpacing: -2, lineHeight: 1.15 }}>{cut(stat.value, 22)}</div>
           </div>
         ))}
       </div>
@@ -104,7 +106,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ year: st
   const year = Number(raw);
   if (!Number.isInteger(year) || year < 2000 || year > 2100) return new Response("not found", { status: 404 });
 
-  const sections = await loadSections("me", year);
+  const handle = new URL(req.url).searchParams.get("u");
+  const user = handle ? await getUserByHandle(handle) : await getUserById(OWNER);
+  if (!user) return new Response("not found", { status: 404 });
+  const isPrivate = !user.isPublic && (await sessionUserId()) !== user.id;
+  if (isPrivate) return new Response("not found", { status: 404 });
+  const who: Who = { name: user.name, path: handle ? `u/${user.handle}/${year}` : String(year) };
+
+  const sections = await loadSections(user.id, year);
   const section = sections.find((s) => s.platform === card);
   if (!sections.length || (card !== "recap" && !section)) return new Response("not found", { status: 404 });
 
@@ -112,7 +121,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ year: st
   const p = section ? (PALETTES[section.platform] ?? FALLBACK[idx % FALLBACK.length]) : PALETTES.intro;
   const download = new URL(req.url).searchParams.has("download");
 
-  return new ImageResponse(section ? <SectionCard s={section} p={p} year={year} /> : <RecapCard sections={sections} year={year} />, {
+  return new ImageResponse(section ? <SectionCard s={section} p={p} year={year} who={who} /> : <RecapCard sections={sections} year={year} who={who} />, {
     width: W,
     height: H,
     fonts: [
@@ -121,7 +130,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ year: st
       { name: "Inter", data: await font(900), weight: 900, style: "normal" },
     ],
     headers: {
-      "Cache-Control": "public, max-age=300",
+      "Cache-Control": user.isPublic ? "public, max-age=300" : "private, no-store",
       ...(download ? { "Content-Disposition": `attachment; filename="wrapped-${year}-${card}.png"` } : {}),
     },
   });
