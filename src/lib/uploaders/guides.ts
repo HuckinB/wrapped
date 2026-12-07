@@ -50,7 +50,11 @@ export const guides: Record<string, Guide> = {
     keeps: "Per-day video counts per channel and page counts per site. No titles, search text or locations.",
   },
   claude: {
-    steps: ["Claude → Settings → Privacy → Export data", "Open the emailed link and download the ZIP", "Upload it here"],
+    steps: [
+      "Claude → Settings → Privacy → Export data",
+      "The email gives you a manifest with several download links (links expire after 24 hours)",
+      "Download only conversations-000.zip (plus any other conversations-00N.zip) and upload it here",
+    ],
     wait: "Minutes",
     keeps: "Message, word and conversation counts per day and hour. Never your messages or titles.",
   },

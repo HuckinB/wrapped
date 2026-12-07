@@ -7,11 +7,13 @@ type J = Record<string, unknown>;
 const arr = (v: unknown): J[] => (Array.isArray(v) ? (v as J[]) : []);
 
 export function parseClaude(buf: Uint8Array): NormalisedEvent[] {
-  const files = unzipSync(buf, { filter: (f) => /(^|\/)conversations\.json$/i.test(f.name) });
-  const k = Object.keys(files)[0];
-  if (!k) throw new Error("No conversations.json found in ZIP.");
+  // New exports are split into parts (conversations-000.zip); older ones have a single conversations.json.
+  const files = unzipSync(buf, { filter: (f) => /(^|\/)conversations(-\d+)?\.json$/i.test(f.name) });
+  const keys = Object.keys(files);
+  if (!keys.length) throw new Error("No conversations.json in this ZIP. Upload conversations-000.zip (not the manifest or the other parts).");
   const acc = new ChatAcc();
-  for (const c of arr(JSON.parse(new TextDecoder().decode(files[k])))) {
+  const all = keys.flatMap((k) => arr(JSON.parse(new TextDecoder().decode(files[k]))));
+  for (const c of all) {
     const id = String(c.uuid ?? c.name ?? Math.random());
     for (const m of arr(c.chat_messages)) {
       const t = new Date(String(m.created_at));

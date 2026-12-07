@@ -17,7 +17,11 @@ function domain(url: unknown) {
     if (!/^https?:$/.test(u.protocol)) return null;
     const h = u.hostname.replace(/^www\./, "").toLowerCase();
     if (h === "localhost" || /^[\d.]+$/.test(h) || /\.(local|internal|lan)$/.test(h) || h.includes(":")) return null;
-    return [...hide].some((x) => h === x || h.endsWith(`.${x}`)) ? null : h;
+    if ([...hide].some((x) => h === x || h.endsWith(`.${x}`))) return null;
+    // Group subdomains under the main site (map.example.com -> example.com, a.b.co.uk -> b.co.uk)
+    const p = h.split(".");
+    const twoPart = p.length >= 3 && p[p.length - 1].length === 2 && ["co", "com", "org", "net", "ac", "gov", "ltd", "plc", "me"].includes(p[p.length - 2]);
+    return p.slice(twoPart ? -3 : -2).join(".");
   } catch {
     return null;
   }
