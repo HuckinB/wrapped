@@ -1,7 +1,11 @@
 export type Slide =
   | { kind: "stat"; label: string; value: string; sub?: string }
   | { kind: "list"; label: string; items: { name: string; value: string }[] }
-  | { kind: "bars"; label: string; items: { name: string; value: number }[] };
+  | { kind: "bars"; label: string; items: { name: string; value: number }[] }
+  // Interactive slides (wait for the viewer, then reveal)
+  | { kind: "quiz"; label: string; question: string; options: { label: string; sub?: string }[]; answer: number; reveal: string }
+  | { kind: "guess"; label: string; question: string; min: number; max: number; answer: number; unit: string; reveal: string }
+  | { kind: "reveal"; label: string; prompt: string; emoji: string; title: string; text: string };
 
 export type Section = {
   platform: string;

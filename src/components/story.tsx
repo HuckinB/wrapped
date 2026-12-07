@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { Section, Slide } from "@/lib/types";
+import { Burst, d } from "./fx";
+import { Guess, Quiz, Reveal } from "./interactive";
 
 type Frame =
   | { type: "intro" }
   | { type: "chapter"; section: Section; idx: number }
-  | { type: "slide"; section: Section; slide: Slide; idx: number }
+  | { type: "slide"; section: Section; slide: Slide; idx: number; n: number }
   | { type: "outro" };
 
 type Palette = [string, string, string];
@@ -15,7 +17,7 @@ const PALETTES: Record<string, Palette> = {
   intro: ["#6366f1", "#a855f7", "#ec4899"],
   music: ["#d946ef", "#7c3aed", "#1db954"],
   github: ["#10b981", "#0891b2", "#84cc16"],
-  tiktok: ["#25f4ee", "#fe2c55", "#7c3aed"],
+  tiktok: ["#ff0050", "#00f2ea", "#8b5cf6"],
   snapchat: ["#eab308", "#f97316", "#a855f7"],
 };
 const FALLBACK: Palette[] = [
@@ -27,7 +29,6 @@ const EMOJI: Record<string, string> = { music: "🎧", github: "💻", tiktok: "
 
 const DURATION = { intro: 4500, chapter: 2800, slide: 6500 } as const;
 const nf = new Intl.NumberFormat("en-GB");
-const d = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
 
 const paletteFor = (s: Section, idx: number) => PALETTES[s.platform] ?? FALLBACK[idx % FALLBACK.length];
 const emojiFor = (s: Section) => EMOJI[s.platform] ?? "✨";
@@ -38,7 +39,7 @@ export function Story({ year, sections }: { year: number; sections: Section[] })
       { type: "intro" },
       ...sections.flatMap((section, idx) => [
         { type: "chapter" as const, section, idx },
-        ...section.slides.map((slide) => ({ type: "slide" as const, section, slide, idx })),
+        ...section.slides.map((slide, n) => ({ type: "slide" as const, section, slide, idx, n })),
       ]),
       { type: "outro" },
     ],
@@ -48,6 +49,9 @@ export function Story({ year, sections }: { year: number; sections: Section[] })
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const [doneIdx, setDoneIdx] = useState<number | null>(null);
+  const [results, setResults] = useState<Record<number, boolean>>({});
 
   const buzz = () => navigator.vibrate?.(6);
   const next = useCallback(() => setI((n) => Math.min(n + 1, frames.length - 1)), [frames.length]);
@@ -71,10 +75,17 @@ export function Story({ year, sections }: { year: number; sections: Section[] })
     setPaused(false);
   };
 
+  useEffect(() => setDoneIdx(null), [i]);
+
   const frame = frames[i];
+  const interactive = frame.type === "slide" && ["quiz", "guess", "reveal"].includes(frame.slide.kind);
+  const done = doneIdx === i;
+  const score = { right: Object.values(results).filter(Boolean).length, total: Object.keys(results).length };
   const isLast = i === frames.length - 1;
   const dur = frame.type === "intro" ? DURATION.intro : frame.type === "chapter" ? DURATION.chapter : DURATION.slide;
   const palette: Palette = frame.type === "intro" || frame.type === "outro" ? PALETTES.intro : paletteFor(frame.section, frame.idx);
+  const hue = frame.type === "slide" ? (frame.n * 34) % 360 : 0;
+  const emoji = frame.type === "intro" || frame.type === "outro" ? "✨" : emojiFor(frame.section);
 
   const share = async () => {
     const url = window.location.href;
@@ -89,8 +100,8 @@ export function Story({ year, sections }: { year: number; sections: Section[] })
   };
 
   return (
-    <main className="relative h-dvh select-none overflow-hidden bg-zinc-950 text-white">
-      <Backdrop palette={palette} />
+    <main ref={mainRef} className="relative h-dvh select-none overflow-hidden bg-zinc-950 text-white">
+      <Backdrop palette={palette} hue={hue} emoji={emoji} />
       {(frame.type === "intro" || frame.type === "outro") && <Sparkles />}
 
       {/* progress */}
@@ -102,11 +113,13 @@ export function Story({ year, sections }: { year: number; sections: Section[] })
               {n === i &&
                 (isLast ? (
                   <div className="h-full w-full bg-white" />
+                ) : interactive && !done ? (
+                  <div className="h-full w-1/3 animate-pulse bg-white/70" />
                 ) : (
                   <div
-                    key={i}
+                    key={`${i}-${done}`}
                     className="seg-fill h-full bg-white"
-                    style={{ animationDuration: `${dur}ms`, animationPlayState: paused ? "paused" : "running" }}
+                    style={{ animationDuration: `${done ? 6000 : dur}ms`, animationPlayState: paused ? "paused" : "running" }}
                     onAnimationEnd={next}
                   />
                 ))}
@@ -132,6 +145,12 @@ export function Story({ year, sections }: { year: number; sections: Section[] })
       <div
         className="absolute inset-0 z-20"
         style={{ touchAction: "none" }}
+        onPointerMove={(e) => {
+          const m = mainRef.current;
+          if (!m) return;
+          m.style.setProperty("--px", String((e.clientX / window.innerWidth - 0.5) * 2));
+          m.style.setProperty("--py", String((e.clientY / window.innerHeight - 0.5) * 2));
+        }}
         onPointerDown={(e) => {
           start.current = { x: e.clientX, y: e.clientY };
           held.current = false;
@@ -166,8 +185,18 @@ export function Story({ year, sections }: { year: number; sections: Section[] })
         key={i}
         className="pointer-events-none relative flex h-full flex-col items-center justify-center px-7 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-center"
       >
-        <div className="w-full max-w-md">
-          <FrameView frame={frame} year={year} sections={sections} />
+        <div className={`relative z-30 w-full ${interactive ? "max-w-lg" : "max-w-md"} ${frame.type === "outro" || interactive ? "" : "origin-center md:scale-125 xl:scale-150"}`}>
+          <FrameView
+            frame={frame}
+            year={year}
+            sections={sections}
+            score={score}
+            next={next}
+            onDone={(ok) => {
+              setDoneIdx(i);
+              if (ok !== undefined) setResults((r) => ({ ...r, [i]: ok }));
+            }}
+          />
         </div>
       </div>
 
@@ -185,14 +214,50 @@ export function Story({ year, sections }: { year: number; sections: Section[] })
   );
 }
 
-function Backdrop({ palette }: { palette: Palette }) {
-  const blob = "absolute rounded-full opacity-60 blur-3xl transition-colors duration-1000 will-change-transform";
+function Backdrop({ palette, hue, emoji }: { palette: Palette; hue: number; emoji: string }) {
+  const blob = "absolute rounded-full blur-3xl transition-colors duration-1000 will-change-transform";
+  const bubbles = useMemo(
+    () =>
+      Array.from({ length: 9 }, (_, n) => {
+        const r = (k: number) => {
+          const x = Math.sin(n * 91.7 + k * 17.3) * 43758.5453;
+          return x - Math.floor(x);
+        };
+        return { left: Math.round(r(1) * 100), size: Math.round(14 + r(2) * 46), t: Math.round(9 + r(3) * 9), delay: Math.round(r(4) * 9000) };
+      }),
+    [],
+  );
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden">
-      <div className={`${blob} anim-drift-a -left-1/3 -top-1/4 h-[75vmax] w-[75vmax]`} style={{ backgroundColor: palette[0] }} />
-      <div className={`${blob} anim-drift-b -bottom-1/3 -right-1/3 h-[80vmax] w-[80vmax]`} style={{ backgroundColor: palette[1] }} />
-      <div className={`${blob} anim-drift-c left-1/4 top-1/3 h-[50vmax] w-[50vmax] opacity-40`} style={{ backgroundColor: palette[2] }} />
-      <div className="absolute inset-0 bg-black/25" />
+      <div
+        className="absolute -inset-[8%] transition-[filter] duration-1000"
+        style={{
+          filter: `hue-rotate(${hue}deg) saturate(1.4)`,
+          transform: "translate3d(calc(var(--px,0) * -22px), calc(var(--py,0) * -22px), 0)",
+        }}
+      >
+        <div className={`${blob} anim-drift-a -left-1/3 -top-1/4 h-[75vmax] w-[75vmax] opacity-80`} style={{ backgroundColor: palette[0] }} />
+        <div className={`${blob} anim-drift-b -bottom-1/3 -right-1/3 h-[80vmax] w-[80vmax] opacity-75`} style={{ backgroundColor: palette[1] }} />
+        <div className={`${blob} anim-drift-c left-1/4 top-1/3 h-[50vmax] w-[50vmax] opacity-60`} style={{ backgroundColor: palette[2] }} />
+      </div>
+
+      <div className="absolute inset-0 grid place-items-center">
+        <span className="anim-spin-slow select-none text-[60vmax] leading-none opacity-[0.07]">{emoji}</span>
+      </div>
+      <div className="absolute inset-0 grid place-items-center">
+        {[0, 1200, 2400].map((delay) => (
+          <span key={delay} className="anim-ring absolute h-[42vmin] w-[42vmin] rounded-full border-2 border-white/40" style={d(delay)} />
+        ))}
+      </div>
+      {bubbles.map((b, n) => (
+        <span
+          key={n}
+          className="anim-float absolute -bottom-20 rounded-full bg-white/20 backdrop-blur-sm"
+          style={{ left: `${b.left}%`, width: b.size, height: b.size, "--t": `${b.t}s`, "--d": `${b.delay}ms` } as CSSProperties}
+        />
+      ))}
+
+      <div className="absolute inset-0 bg-black/10" />
       <div className="grain absolute inset-0" />
     </div>
   );
@@ -236,7 +301,21 @@ function Sparkles() {
   );
 }
 
-function FrameView({ frame, year, sections }: { frame: Frame; year: number; sections: Section[] }) {
+function FrameView({
+  frame,
+  year,
+  sections,
+  score,
+  next,
+  onDone,
+}: {
+  frame: Frame;
+  year: number;
+  sections: Section[];
+  score: { right: number; total: number };
+  next: () => void;
+  onDone: (ok?: boolean) => void;
+}) {
   if (frame.type === "intro")
     return (
       <>
@@ -256,6 +335,7 @@ function FrameView({ frame, year, sections }: { frame: Frame; year: number; sect
   if (frame.type === "chapter")
     return (
       <>
+        <Burst />
         <div className="anim-pop text-8xl" style={d(100)}>
           {emojiFor(frame.section)}
         </div>
@@ -268,7 +348,7 @@ function FrameView({ frame, year, sections }: { frame: Frame; year: number; sect
       </>
     );
 
-  if (frame.type === "outro") return <Recap year={year} sections={sections} />;
+  if (frame.type === "outro") return <Recap year={year} sections={sections} score={score} />;
 
   const { section, slide } = frame;
   return (
@@ -276,13 +356,27 @@ function FrameView({ frame, year, sections }: { frame: Frame; year: number; sect
       <p className="anim-rise mb-5 inline-block rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] backdrop-blur">
         {emojiFor(section)} {section.title}
       </p>
-      <p className="anim-rise mb-4 text-xl font-semibold text-white/85" style={d(100)}>
-        {slide.label}
-      </p>
+      {slide.kind === "quiz" || slide.kind === "guess" || slide.kind === "reveal" ? (
+        <p className="anim-rise mb-3 text-sm font-black uppercase tracking-[0.3em] text-white/80" style={d(100)}>
+          🎮 {slide.label}
+        </p>
+      ) : (
+        <p className="anim-rise mb-4 text-xl font-semibold text-white/85" style={d(100)}>
+          {slide.label}
+        </p>
+      )}
 
-      {slide.kind === "stat" && <Stat value={slide.value} sub={slide.sub} />}
+      {slide.kind === "stat" && (
+        <>
+          <Burst />
+          <Stat value={slide.value} sub={slide.sub} />
+        </>
+      )}
       {slide.kind === "list" && <Ranking items={slide.items} />}
       {slide.kind === "bars" && <Bars items={slide.items} />}
+      {slide.kind === "quiz" && <Quiz slide={slide} onDone={onDone} next={next} />}
+      {slide.kind === "guess" && <Guess slide={slide} onDone={onDone} next={next} />}
+      {slide.kind === "reveal" && <Reveal slide={slide} onDone={onDone} next={next} />}
     </>
   );
 }
@@ -318,7 +412,7 @@ function Stat({ value, sub }: { value: string; sub?: string }) {
   const size = value.length > 18 ? "text-4xl" : value.length > 11 ? "text-5xl" : value.length > 7 ? "text-6xl" : "text-8xl";
   return (
     <>
-      <p className={`anim-pop anim-glow break-words font-black leading-[1.05] tracking-tighter ${size}`} style={d(250)}>
+      <p className={`anim-pop shine-text break-words font-black leading-[1.05] tracking-tighter drop-shadow-[0_0_28px_rgba(255,255,255,0.45)] ${size}`} style={d(250)}>
         {m ? <CountUp num={Number(m[1].replace(/,/g, ""))} suffix={m[2]} /> : value}
       </p>
       {sub && (
@@ -394,7 +488,7 @@ function Bars({ items }: { items: { name: string; value: number }[] }) {
   );
 }
 
-function Recap({ year, sections }: { year: number; sections: Section[] }) {
+function Recap({ year, sections, score }: { year: number; sections: Section[]; score: { right: number; total: number } }) {
   const cards = sections.flatMap((s) => {
     const stat = s.slides.find((x): x is Extract<Slide, { kind: "stat" }> => x.kind === "stat");
     return stat ? [{ s, stat }] : [];
@@ -405,6 +499,11 @@ function Recap({ year, sections }: { year: number; sections: Section[] }) {
       <p className="anim-rise mt-2 text-white/75" style={d(200)}>
         Your {year} at a glance
       </p>
+      {score.total > 0 && (
+        <p className="anim-pop mx-auto mt-3 w-fit rounded-full bg-white px-4 py-1.5 text-sm font-black text-black" style={d(300)}>
+          🏆 {score.right}/{score.total} guesses right
+        </p>
+      )}
       <div className="mt-6 grid grid-cols-2 gap-3 pb-24 text-left">
         {cards.map(({ s, stat }, n) => (
           <div key={s.platform} className="anim-rise rounded-2xl bg-white/15 p-4 backdrop-blur" style={d(400 + n * 150)}>

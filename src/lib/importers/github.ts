@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Importer, NormalisedEvent, Section } from "@/lib/types";
 import { longestStreak, nf, top } from "@/lib/stats";
+import { makeGuess, makeQuiz } from "@/lib/quiz";
 
 const QUERY = `
 query($login:String!,$from:DateTime!,$to:DateTime!){
@@ -94,7 +95,7 @@ export const github: Importer = {
     return events;
   },
 
-  aggregate(events): Section | null {
+  aggregate(events, year): Section | null {
     const days = events.filter((e) => e.type === "day");
     const repos = events.filter((e) => e.type === "repo");
     const totals = events.find((e) => e.type === "totals")?.payload as
@@ -114,8 +115,24 @@ export const github: Importer = {
       if (p.language) langMap.set(p.language, (langMap.get(p.language) ?? 0) + p.commits);
     }
 
+    const topLang = top(langMap, 1)[0];
+    const langQuiz = topLang
+      ? makeQuiz({
+          question: `Which language did you commit the most in ${year}?`,
+          correct: { label: topLang[0], sub: `${nf.format(topLang[1])} commits` },
+          others: [...langMap].filter(([l]) => l !== topLang[0]).map(([l, n]) => ({ label: l, sub: `${nf.format(n)} commits` })),
+          reveal: `${topLang[0]}, with ${nf.format(topLang[1])} commits.`,
+          seed: `github-lang-${year}`,
+        })
+      : null;
+
     const slides: Section["slides"] = [
-      { kind: "stat", label: "Contributions on GitHub", value: nf.format(total), sub: `across ${days.length} active days` },
+      makeGuess({
+        question: `How many contributions do you think you made on GitHub in ${year}?`,
+        answer: total,
+        unit: "contributions",
+        reveal: `Across ${days.length} active days.`,
+      }),
       {
         kind: "stat",
         label: "Busiest day",
@@ -124,6 +141,7 @@ export const github: Importer = {
       },
       { kind: "stat", label: "Longest streak", value: `${streak} days`, sub: "in a row" },
       { kind: "list", label: "Top repos", items: top(repoMap, 5).map(([name, n]) => ({ name, value: `${nf.format(n)} commits` })) },
+      ...(langQuiz ? [langQuiz] : []),
       { kind: "bars", label: "Top languages", items: top(langMap, 5).map(([name, value]) => ({ name, value })) },
     ];
     if (totals && (totals.prs || totals.reviews))

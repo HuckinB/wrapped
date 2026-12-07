@@ -51,3 +51,5 @@ export const hourLabel = (h: number) => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}
 
 export const prettyDate = (date: string) =>
   new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+
+export const MONTHS_FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];

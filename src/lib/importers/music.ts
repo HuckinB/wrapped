@@ -1,6 +1,7 @@
 import type { Importer, NormalisedEvent, Section, Slide } from "@/lib/types";
 import { MONTHS, count, nf, sumBy, top } from "@/lib/stats";
 import { local } from "@/lib/time";
+import { makeGuess, makeQuiz, makeReveal, partPersona } from "@/lib/quiz";
 import { fetchScrobbles } from "./lastfm";
 
 type Play = { ts: Date; artist: string; track: string; album: string; ms: number | null; skipped: boolean };
@@ -14,7 +15,7 @@ export const music: Importer = {
   // Pull source (optional). Spotify history arrives via the upload page.
   run: ({ year }) => fetchScrobbles(year),
 
-  aggregate(events: NormalisedEvent[]): Section | null {
+  aggregate(events: NormalisedEvent[], year: number): Section | null {
     const streams = events.filter((e) => e.type === "stream");
     const episodes = events.filter((e) => e.type === "episode");
     const scrobbles = events.filter((e) => e.type === "scrobble");
@@ -71,20 +72,30 @@ export const music: Importer = {
     }
     const bestMonth = months.indexOf(Math.max(...months));
 
+    const artistQuiz = makeQuiz({
+      question: `Who was your #1 artist in ${year}?`,
+      correct: { label: topArtist[0], sub: `${nf.format(topArtist[1])} plays` },
+      others: top(artists, 12).slice(1).map(([name, n]) => ({ label: name, sub: `${nf.format(n)} plays` })),
+      reveal: `${topArtist[0]}, with ${nf.format(topArtist[1])} plays.`,
+      seed: `music-artist-${year}`,
+    });
+
     const slides: Slide[] = [];
 
     const totalMs = streams.reduce((s, e) => s + (e.payload.ms as number), 0);
     if (streams.length) {
-      slides.push({
-        kind: "stat",
-        label: "Minutes listened on Spotify",
-        value: nf.format(Math.round(totalMs / 60_000)),
-        sub: `that's ${(totalMs / 86_400_000).toFixed(1)} days of non-stop music`,
-      });
+      slides.push(
+        makeGuess({
+          question: `How many minutes do you think you listened to music on Spotify in ${year}?`,
+          answer: Math.round(totalMs / 60_000),
+          unit: "minutes",
+          reveal: `That's ${(totalMs / 86_400_000).toFixed(1)} days of non-stop music.`,
+        }),
+      );
     }
     slides.push(
       { kind: "stat", label: "Tracks played", value: nf.format(plays.length), sub: `from ${nf.format(artists.size)} different artists` },
-      { kind: "stat", label: "Your top artist", value: topArtist[0], sub: `${nf.format(topArtist[1])} plays` },
+      ...(artistQuiz ? [artistQuiz] : [{ kind: "stat" as const, label: "Your top artist", value: topArtist[0], sub: `${nf.format(topArtist[1])} plays` }]),
       { kind: "list", label: "Top artists", items: top(artists, 5).map(([name, n]) => ({ name, value: `${nf.format(n)} plays` })) },
       { kind: "list", label: "Top tracks", items: top(tracks, 5).map(([name, n]) => ({ name, value: `${nf.format(n)} plays` })) },
     );
@@ -117,6 +128,21 @@ export const music: Importer = {
       label: `Listening by month · busiest was ${MONTHS[bestMonth]}`,
       items: months.map((value, i) => ({ name: MONTHS[i], value })),
     });
+
+    const skipPct = streams.length >= 100 ? Math.round((streams.filter((e) => e.payload.skipped).length / streams.length) * 100) : 0;
+    if (skipPct >= 35) {
+      slides.push(
+        makeReveal({
+          prompt: "Tap to reveal your listener type",
+          emoji: "⏭️",
+          title: "The Skipper",
+          text: `You skipped ${skipPct}% of your tracks. Nothing gets past the first chorus without earning it.`,
+        }),
+      );
+    } else {
+      const p = partPersona(parts.indexOf(Math.max(...parts)), "listening");
+      slides.push(makeReveal({ prompt: "Tap to reveal your listener type", emoji: p.emoji, title: p.title, text: p.text }));
+    }
 
     if (streams.length >= 100) {
       const skipped = streams.filter((e) => e.payload.skipped).length;
