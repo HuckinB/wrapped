@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -p 3036",
     "typecheck": "tsc --noEmit",
     "db:init": "tsx scripts/db-init.ts",
     "import": "tsx scripts/import.ts",
