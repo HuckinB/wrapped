@@ -6,7 +6,7 @@ import { db } from "../src/lib/db";
 async function main() {
   const [target = "all", yearArg] = process.argv.slice(2);
   const year = Number(yearArg ?? new Date().getFullYear());
-  const platforms = target === "all" ? importers.map((i) => i.platform) : [target];
+  const platforms = target === "all" ? importers.filter((i) => i.run).map((i) => i.platform) : [target];
   let failed = 0;
 
   await Promise.all(

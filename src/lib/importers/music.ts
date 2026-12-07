@@ -1,36 +1,12 @@
 import type { Importer, NormalisedEvent, Section, Slide } from "@/lib/types";
-import { MONTHS, count, nf, top } from "@/lib/stats";
+import { MONTHS, count, nf, sumBy, top } from "@/lib/stats";
+import { local } from "@/lib/time";
 import { fetchScrobbles } from "./lastfm";
-
-const TZ = "Europe/London";
-const fmt = new Intl.DateTimeFormat("en-GB", {
-  timeZone: TZ,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  hourCycle: "h23",
-});
-
-function local(ts: Date) {
-  const p: Record<string, string> = {};
-  for (const x of fmt.formatToParts(ts)) p[x.type] = x.value;
-  return { date: `${p.year}-${p.month}-${p.day}`, month: Number(p.month) - 1, hour: Number(p.hour) };
-}
 
 type Play = { ts: Date; artist: string; track: string; album: string; ms: number | null; skipped: boolean };
 
 const norm = (artist: string, track: string) => `${artist}|${track}`.toLowerCase();
 const hours = (ms: number) => (ms / 3_600_000 >= 10 ? nf.format(Math.round(ms / 3_600_000)) : (ms / 3_600_000).toFixed(1));
-
-function sumBy<T>(items: T[], key: (i: T) => string | null, val: (i: T) => number) {
-  const m = new Map<string, number>();
-  for (const i of items) {
-    const k = key(i);
-    if (k) m.set(k, (m.get(k) ?? 0) + val(i));
-  }
-  return m;
-}
 
 export const music: Importer = {
   platform: "music",

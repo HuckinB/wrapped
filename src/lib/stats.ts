@@ -29,3 +29,25 @@ export function longestStreak(dates: string[]) {
 export const nf = new Intl.NumberFormat("en-GB");
 
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export function sumBy<T>(items: T[], key: (i: T) => string | null, val: (i: T) => number) {
+  const m = new Map<string, number>();
+  for (const i of items) {
+    const k = key(i);
+    if (k) m.set(k, (m.get(k) ?? 0) + val(i));
+  }
+  return m;
+}
+
+export const PART_NAMES = ["Night", "Morning", "Afternoon", "Evening"];
+
+export function duration(ms: number) {
+  const m = Math.round(ms / 60_000);
+  const h = Math.floor(m / 60);
+  return h ? `${nf.format(h)}h ${m % 60}m` : `${m}m`;
+}
+
+export const hourLabel = (h: number) => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
+
+export const prettyDate = (date: string) =>
+  new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });

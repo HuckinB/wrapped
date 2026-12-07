@@ -23,6 +23,7 @@ export type ImportContext = { userId: string; year: number };
 
 export interface Importer {
   platform: string;
-  run(ctx: ImportContext): Promise<NormalisedEvent[]>;
+  // Omit for upload-only platforms (data arrives via /admin).
+  run?(ctx: ImportContext): Promise<NormalisedEvent[]>;
   aggregate(events: StoredEvent[], year: number): Section | null;
 }

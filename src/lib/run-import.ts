@@ -51,7 +51,8 @@ export async function runImport(platform: string, userId: string, year: number) 
   const importer = getImporter(platform);
   if (!importer) throw new Error(`Unknown platform: ${platform}`);
 
-  const events = await importer.run({ userId, year });
+  // Upload-only platforms just re-aggregate what is already stored.
+  const events = importer.run ? await importer.run({ userId, year }) : [];
   await storeEvents(platform, userId, events);
 
   const section = await aggregatePlatform(platform, userId, year);
