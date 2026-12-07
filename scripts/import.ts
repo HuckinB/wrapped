@@ -1,3 +1,4 @@
+import "./env";
 // usage: npm run import -- <platform|all> [year]
 import { importers } from "../src/lib/importers";
 import { runImport } from "../src/lib/run-import";

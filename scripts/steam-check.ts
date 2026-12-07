@@ -1,3 +1,4 @@
+import "./env";
 // npx tsx --env-file=.env scripts/steam-check.ts   (prints counts only, no secrets)
 async function main() {
   const key = process.env.STEAM_API_KEY;

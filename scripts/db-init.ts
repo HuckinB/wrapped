@@ -1,3 +1,4 @@
+import "./env";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { db } from "../src/lib/db";
