@@ -52,7 +52,8 @@ export function Story({ year, sections }: { year: number; sections: Section[] })
   );
 
   const [i, setI] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useState(false); // holding a finger down
+  const [manual, setManual] = useState(false); // pause button
   const [toast, setToast] = useState<string | null>(null);
   const mainRef = useRef<HTMLElement>(null);
   const [doneIdx, setDoneIdx] = useState<number | null>(null);
@@ -66,6 +67,7 @@ export function Story({ year, sections }: { year: number; sections: Section[] })
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "ArrowRight" || e.key === " ") next();
       if (e.key === "ArrowLeft") prev();
+      if (e.key === "p" || e.key === "P") setManual((m) => !m);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -124,7 +126,7 @@ export function Story({ year, sections }: { year: number; sections: Section[] })
                   <div
                     key={`${i}-${done}`}
                     className="seg-fill h-full bg-white"
-                    style={{ animationDuration: `${done ? 6000 : dur}ms`, animationPlayState: paused ? "paused" : "running" }}
+                    style={{ animationDuration: `${done ? 6000 : dur}ms`, animationPlayState: paused || manual ? "paused" : "running" }}
                     onAnimationEnd={next}
                   />
                 ))}
@@ -133,13 +135,26 @@ export function Story({ year, sections }: { year: number; sections: Section[] })
         ))}
       </div>
 
-      {/* share */}
-      <button
-        onClick={share}
-        className="absolute right-3 top-[calc(max(env(safe-area-inset-top),0.75rem)+1.5rem)] z-30 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold backdrop-blur transition active:scale-95"
-      >
-        Share
-      </button>
+      {/* pause + share */}
+      <div className="absolute right-3 top-[calc(max(env(safe-area-inset-top),0.75rem)+1.5rem)] z-30 flex gap-2">
+        <button
+          onClick={() => setManual((m) => !m)}
+          aria-pressed={manual}
+          aria-label={manual ? "Resume" : "Pause"}
+          className="flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold backdrop-blur transition active:scale-95"
+        >
+          <svg viewBox="0 0 16 16" className="size-3 fill-current" aria-hidden>
+            {manual ? <path d="M4 2.5v11l9-5.5z" /> : <path d="M3.5 2h3.2v12H3.5zM9.3 2h3.2v12H9.3z" />}
+          </svg>
+          {manual ? "Play" : "Pause"}
+        </button>
+        <button
+          onClick={share}
+          className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold backdrop-blur transition active:scale-95"
+        >
+          Share
+        </button>
+      </div>
       {toast && (
         <div className="absolute inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5rem)] z-40 mx-auto w-fit rounded-full bg-white px-4 py-2 text-sm font-semibold text-black anim-pop">
           {toast}
@@ -332,7 +347,7 @@ function FrameView({
           Wrapped
         </p>
         <p className="anim-rise mt-12 text-sm text-white/60" style={d(1100)}>
-          Tap to continue · hold to pause · swipe
+          Tap to continue · hold or press P to pause · swipe
         </p>
       </>
     );
