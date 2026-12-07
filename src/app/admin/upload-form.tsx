@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import type { Guide } from "@/lib/uploaders/guides";
 
 type U = { id: string; label: string; hint: string; accept: string };
 type Result = { ok: boolean; text: string; years?: number[] };
 
-export function UploadForm({ uploaders }: { uploaders: U[] }) {
-  const [secret, setSecret] = useState("");
+export function UploadForm({ uploaders, secret, guides }: { uploaders: U[]; secret: string; guides: Record<string, Guide> }) {
   const [id, setId] = useState(uploaders[0].id);
   const [file, setFile] = useState<File | null>(null);
   const [pct, setPct] = useState<number | null>(null);
@@ -14,12 +14,10 @@ export function UploadForm({ uploaders }: { uploaders: U[] }) {
   const [result, setResult] = useState<Result | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const u = uploaders.find((x) => x.id === id)!;
-
-  useEffect(() => setSecret(sessionStorage.getItem("wrapped-secret") ?? ""), []);
+  const g = guides[id];
 
   function send() {
     if (!file || !secret) return;
-    sessionStorage.setItem("wrapped-secret", secret);
     setResult(null);
     setPct(0);
 
@@ -50,17 +48,7 @@ export function UploadForm({ uploaders }: { uploaders: U[] }) {
   const busy = pct !== null;
 
   return (
-    <div className="mt-8 space-y-5">
-      <label className="block text-sm font-semibold">
-        Import secret
-        <input
-          type="password"
-          value={secret}
-          onChange={(e) => setSecret(e.target.value)}
-          className="mt-1 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 outline-none focus:border-white/40"
-        />
-      </label>
-
+    <div className="mt-4 space-y-5">
       <label className="block text-sm font-semibold">
         Source
         <select
@@ -74,8 +62,25 @@ export function UploadForm({ uploaders }: { uploaders: U[] }) {
             </option>
           ))}
         </select>
-        <span className="mt-1 block text-xs font-normal text-zinc-400">{u.hint}</span>
+        {!g && <span className="mt-1 block text-xs font-normal text-zinc-400">{u.hint}</span>}
       </label>
+
+      {g && (
+        <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm">
+          <p className="font-bold">How to get it</p>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-zinc-300">
+            {g.steps.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ol>
+          <p className="mt-3 text-xs text-zinc-400">
+            <span className="font-semibold text-zinc-300">Wait:</span> {g.wait}
+          </p>
+          <p className="mt-1 text-xs text-zinc-400">
+            <span className="font-semibold text-zinc-300">Stored:</span> {g.keeps}
+          </p>
+        </div>
+      )}
 
       <div
         onClick={() => input.current?.click()}

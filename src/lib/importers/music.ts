@@ -3,6 +3,7 @@ import { MONTHS, count, nf, sumBy, top } from "@/lib/stats";
 import { local } from "@/lib/time";
 import { makeGuess, makeQuiz, makeReveal, partPersona } from "@/lib/quiz";
 import { fetchScrobbles } from "./lastfm";
+import { fetchRecentPlays } from "./spotify-recent";
 
 type Play = { ts: Date; artist: string; track: string; album: string; ms: number | null; skipped: boolean };
 
@@ -13,7 +14,7 @@ export const music: Importer = {
   platform: "music",
 
   // Pull source (optional). Spotify history arrives via the upload page.
-  run: ({ year }) => fetchScrobbles(year),
+  run: async ({ year, userId }) => [...(await fetchScrobbles(year)), ...(await fetchRecentPlays(userId))],
 
   aggregate(events: NormalisedEvent[], year: number): Section | null {
     const streams = events.filter((e) => e.type === "stream");
@@ -30,7 +31,22 @@ export const music: Importer = {
       spans.set(k, arr);
     }
 
-    const plays: Play[] = [];
+    // Spotify API plays (OAuth) fill the gap after the last export; drop any the export already has.
+    let apiMs = 0;
+    const apiPlays: Play[] = [];
+    for (const s of events.filter((e) => e.type === "play")) {
+      const k = norm(s.payload.artist as string, s.payload.track as string);
+      const end = s.ts.getTime();
+      const dur = s.payload.ms as number;
+      if (spans.get(k)?.some(([a, b]) => end >= a && end <= b)) continue;
+      const arr = spans.get(k) ?? [];
+      arr.push([end - dur - 90_000, end + 90_000]);
+      spans.set(k, arr);
+      apiMs += dur;
+      apiPlays.push({ ts: s.ts, artist: s.payload.artist as string, track: s.payload.track as string, album: s.payload.album as string, ms: dur, skipped: false });
+    }
+
+    const plays: Play[] = [...apiPlays];
     for (const s of streams) {
       const ms = s.payload.ms as number;
       if (ms < 30_000) continue; // Spotify's own "stream" threshold
@@ -82,8 +98,8 @@ export const music: Importer = {
 
     const slides: Slide[] = [];
 
-    const totalMs = streams.reduce((s, e) => s + (e.payload.ms as number), 0);
-    if (streams.length) {
+    const totalMs = streams.reduce((s, e) => s + (e.payload.ms as number), 0) + apiMs;
+    if (streams.length || apiMs) {
       slides.push(
         makeGuess({
           question: `How many minutes do you think you listened to music on Spotify in ${year}?`,

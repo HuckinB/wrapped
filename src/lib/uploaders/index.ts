@@ -1,4 +1,8 @@
 import type { NormalisedEvent } from "@/lib/types";
+import { chatgptUploader } from "./chatgpt";
+import { claudeUploader } from "./claude";
+import { discordUploader } from "./discord";
+import { googleUploader } from "./google";
 import { snapchatUploader } from "./snapchat";
 import { spotifyUploader } from "./spotify";
 import { tiktokUploader } from "./tiktok";
@@ -15,6 +19,6 @@ export type Uploader = {
   parse(file: Uint8Array): NormalisedEvent[];
 };
 
-export const uploaders: Uploader[] = [spotifyUploader, tiktokUploader, snapchatUploader];
+export const uploaders: Uploader[] = [spotifyUploader, tiktokUploader, snapchatUploader, discordUploader, googleUploader, claudeUploader, chatgptUploader];
 
 export const getUploader = (id: string) => uploaders.find((u) => u.id === id);

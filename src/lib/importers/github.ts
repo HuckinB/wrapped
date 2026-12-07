@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { Importer, NormalisedEvent, Section } from "@/lib/types";
 import { longestStreak, nf, top } from "@/lib/stats";
 import { makeGuess, makeQuiz } from "@/lib/quiz";
+import { getConnection } from "@/lib/oauth/connections";
 
 const QUERY = `
 query($login:String!,$from:DateTime!,$to:DateTime!){
@@ -42,10 +43,11 @@ type Resp = {
 export const github: Importer = {
   platform: "github",
 
-  async run({ year }) {
-    const login = process.env.GITHUB_USER;
-    const token = process.env.GITHUB_TOKEN;
-    if (!login || !token) throw new Error("GITHUB_USER / GITHUB_TOKEN not set");
+  async run({ userId, year }) {
+    const conn = await getConnection(userId, "github");
+    const login = conn?.accountId ?? process.env.GITHUB_USER;
+    const token = conn?.token ?? process.env.GITHUB_TOKEN;
+    if (!login || !token) throw new Error("Connect GitHub on /admin (or set GITHUB_USER / GITHUB_TOKEN)");
 
     const res = await fetch("https://api.github.com/graphql", {
       method: "POST",

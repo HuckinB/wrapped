@@ -19,3 +19,17 @@ create table if not exists wrapped (
   updated_at timestamp not null default current_timestamp on update current_timestamp,
   primary key (user_id, `year`, platform)
 ) default charset = utf8mb4;
+
+create table if not exists connections (
+  user_id varchar(64) not null default 'me',
+  provider varchar(32) not null,
+  account_id varchar(128) not null,
+  account_label varchar(255) not null,
+  access_token text not null,
+  refresh_token text null,
+  expires_at datetime(3) null,
+  scope text null,
+  created_at timestamp not null default current_timestamp,
+  updated_at timestamp not null default current_timestamp on update current_timestamp,
+  primary key (user_id, provider)
+) default charset = utf8mb4;
