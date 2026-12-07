@@ -27,7 +27,7 @@ export function ShareCards({ year, items }: { year: number; items: { id: string;
   }
 
   return (
-    <div className="pointer-events-auto -mx-7 mt-6 flex snap-x snap-mandatory gap-4 overflow-x-auto px-7 pb-3 text-left" style={{ touchAction: "pan-x" }}>
+    <div className="pointer-events-auto -mx-7 mt-6 flex snap-x snap-mandatory gap-4 overflow-x-auto px-7 pb-3 text-left [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ touchAction: "pan-x" }}>
       {items.map((it, n) => (
         <figure key={it.id} className="anim-rise w-40 shrink-0 snap-center" style={{ "--d": `${300 + n * 120}ms` } as React.CSSProperties}>
           {/* eslint-disable-next-line @next/next/no-img-element */}

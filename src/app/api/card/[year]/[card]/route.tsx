@@ -52,7 +52,7 @@ function SectionCard({ s, p, year }: { s: Section; p: Palette; year: number }) {
   const list = s.slides.find((x): x is List => x.kind === "list");
   return (
     <Frame p={p} year={year}>
-      <div style={{ display: "flex", marginTop: 90, fontSize: s.title.length > 8 ? 170 : 230, fontWeight: 900, letterSpacing: -8, lineHeight: 1.1, textTransform: "uppercase" }}>{s.title}</div>
+      <div style={{ display: "flex", marginTop: 90, fontSize: Math.min(230, Math.floor(900 / (Math.max(s.title.length, 1) * 0.7))), fontWeight: 900, letterSpacing: -6, lineHeight: 1.1, whiteSpace: "nowrap", maxWidth: 900, overflow: "hidden", textTransform: "uppercase" }}>{s.title}</div>
       {stats.map((x) => (
         <div key={x.label} style={{ display: "flex", flexDirection: "column", marginTop: 80 }}>
           <div style={{ display: "flex", fontSize: 36, fontWeight: 800, letterSpacing: 5, opacity: 0.8, textTransform: "uppercase" }}>{cut(x.label, 38)}</div>
